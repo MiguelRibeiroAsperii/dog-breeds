@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Female_Average_Weight__c</fullName>
+    <description
+  >Filled as (female_weight.min + female_weight.max) / 2, one decimal. Blank if the API has no range.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Kilograms. Midpoint of min and max.</inlineHelpText>
+    <label>Female Average Weight</label>
+    <precision>5</precision>
+    <required>false</required>
+    <scale>1</scale>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Average_Lifespan__c</fullName>
+    <description>Filled from the Dog API as (life.min + life.max) / 2, rounded half up to a whole year.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Years. Midpoint of the API&apos;s min and max, rounded to a whole year.</inlineHelpText>
+    <label>Average Lifespan</label>
+    <precision>3</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

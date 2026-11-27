@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Hypoallergenic__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>From attributes.hypoallergenic. A missing value is saved as false.</description>
+    <inlineHelpText>Whether the breed is considered hypoallergenic.</inlineHelpText>
+    <label>Hypoallergenic</label>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

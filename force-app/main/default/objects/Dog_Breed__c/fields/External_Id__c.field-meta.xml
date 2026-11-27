@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>External_Id__c</fullName>
+    <caseSensitive>true</caseSensitive>
+    <description
+  >The API&apos;s UUID (data[].id). Unique. Matches table rows to records. Do not edit by hand.</description>
+    <externalId>true</externalId>
+    <inlineHelpText>The Dog API&apos;s id for this breed.</inlineHelpText>
+    <label>External Id</label>
+    <length>50</length>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>
