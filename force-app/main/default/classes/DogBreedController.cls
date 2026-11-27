@@ -1,3 +1,8 @@
+/**
+ * @description Server side of the Dog Breeds page. It reads breeds from the Dog API, marks which ones already exist
+ * in the org, and creates or deletes breed records for the component. Everything runs in user mode, so the running
+ * user's permissions always apply.
+ */
 public with sharing class DogBreedController {
   // Named Credential alias plus the resource path; the real host and any authentication live in Setup
   private static final String ENDPOINT = 'callout:Dog_API/breeds';
@@ -7,7 +12,9 @@ public with sharing class DogBreedController {
   // How long to wait for the API, in milliseconds: 20 seconds (the default is 10); after that we fail with a clear error
   private static final Integer TIMEOUT_MS = 20000;
 
-  // One table row as the component sees it; "public class" so LWC can receive it
+  /**
+   * @description One table row as the component sees it. It is public so the component can receive it.
+   */
   public class BreedRow {
     // The API's UUID for this breed; the key that matches a row to its record in the org
     @AuraEnabled
@@ -46,7 +53,9 @@ public with sharing class DogBreedController {
     public Id recordId;
   }
 
-  // One page of results plus the paging information the footer buttons use
+  /**
+   * @description One page of results plus the paging information the footer buttons use.
+   */
   public class BreedPage {
     // The rows; starts as an empty list so it is never null
     @AuraEnabled
@@ -69,7 +78,9 @@ public with sharing class DogBreedController {
     public Integer totalRecords;
   }
 
-  // What a create or delete action reports back to the component
+  /**
+   * @description What a create or delete action reports back to the component.
+   */
   public class ActionResult {
     // How many records were processed successfully
     @AuraEnabled
@@ -105,7 +116,9 @@ public with sharing class DogBreedController {
     public ApiAttributes attributes;
   }
 
-  // The breed details we use; the API sends many more that we skip
+  // The breed details we use; the API sends many more that we skip.
+  // male_weight and female_weight break the camelCase rule on purpose: they must match the JSON keys exactly.
+  @SuppressWarnings('PMD.FieldNamingConventions')
   private class ApiAttributes {
     // Becomes the record name
     public String name;
@@ -151,33 +164,234 @@ public with sharing class DogBreedController {
     public Integer records;
   }
 
-  // Callable from the component: fetches one page of breeds from the Dog API and marks which ones already exist in the org
+  /**
+   * @description Fetches one page of breeds from the Dog API and marks which of them already exist in the org.
+   * Errors are logged at ERROR level so support can see the technical cause behind the friendly message.
+   * @param pageNumber The page to load; a missing or non-positive value loads page 1.
+   * @return The page of breeds with its paging information.
+   */
   @AuraEnabled
+  @SuppressWarnings('PMD.AvoidDebugStatements')
   public static BreedPage getBreedPage(Integer pageNumber) {
-    return null;
+    // Page numbers start at 1; anything missing or lower falls back to the first page
+    Integer requestedPage = (pageNumber == null || pageNumber < 1) ? 1 : pageNumber;
+
+    // Ask the API for the page
+    String body = fetchPageBody(requestedPage);
+
+    // Convert the JSON; a body we cannot read is reported instead of crashing
+    BreedPage page;
+    try {
+      page = parse(body);
+    } catch (JSONException error) {
+      System.debug(LoggingLevel.ERROR, 'Dog API response could not be parsed: ' + error.getMessage());
+      throw buildException('The Dog API sent a response we could not read.');
+    }
+
+    // Fill the record id of the breeds that already exist in the org
+    markExistingBreeds(page);
+    return page;
   }
 
-  // Callable from the component: returns {API id -> record id} for the given API ids that exist in the org
+  /**
+   * @description Finds which of the given Dog API ids already exist as Dog Breed records.
+   * @param externalIds The Dog API ids to look up.
+   * @return A map from Dog API id to Salesforce record id, holding only the ids that exist.
+   */
   @AuraEnabled
   public static Map<String, Id> getExistingRecordIds(List<String> externalIds) {
-    return null;
+    // A set drops duplicates and is what the query needs; a missing list counts as an empty one
+    return findExisting(externalIds == null ? new Set<String>() : new Set<String>(externalIds));
   }
 
-  // Callable from the component: creates one or many records from table rows and reports how many worked
+  /**
+   * @description Creates Dog Breed records from table rows. A row that fails does not stop the others.
+   * @param breeds The rows to create.
+   * @return How many rows were created, how many failed, and the reason for each failure.
+   */
   @AuraEnabled
   public static ActionResult createBreeds(List<BreedRow> breeds) {
-    return null;
+    ActionResult result = new ActionResult();
+
+    // Nothing to create
+    if (breeds == null || breeds.isEmpty()) {
+      return result;
+    }
+
+    // Build one record per valid row; text longer than its field is shortened (with "...") instead of failing the row.
+    // sentRows holds the rows that are really inserted, in the same order as records, to match each result to its row
+    List<Dog_Breed__c> records = new List<Dog_Breed__c>();
+    List<BreedRow> sentRows = new List<BreedRow>();
+    for (BreedRow row : breeds) {
+      // The object does not make the name mandatory, so Salesforce would save a nameless record: reject it here
+      if (String.isBlank(row.name)) {
+        result.failureCount++;
+        result.errors.add(describeFailure(row.name, 'the name is required'));
+        continue;
+      }
+      sentRows.add(row);
+      records.add(
+        new Dog_Breed__c(
+          Name = row.name?.abbreviate(80),
+          External_Id__c = row.externalId,
+          Description__c = row.description?.abbreviate(5000),
+          Average_Lifespan__c = row.averageLifespan,
+          Male_Average_Weight__c = row.maleAverageWeight,
+          Female_Average_Weight__c = row.femaleAverageWeight,
+          Hypoallergenic__c = row.hypoallergenic == true,
+          Origin__c = row.originCountry?.abbreviate(80)
+        )
+      );
+    }
+
+    // allOrNone is false so one bad row does not stop the others; USER_MODE applies the user's permissions
+    List<Database.SaveResult> saveResults = Database.insert(records, false, AccessLevel.USER_MODE);
+
+    // The results come back in the same order as the records, so the index tells us which sent row each result belongs to
+    for (Integer i = 0; i < saveResults.size(); i++) {
+      if (saveResults[i].isSuccess()) {
+        result.successCount++;
+      } else {
+        result.failureCount++;
+        result.errors.add(describeFailure(sentRows[i].name, saveResults[i].getErrors()[0]));
+      }
+    }
+    return result;
   }
 
-  // Callable from the component: deletes one or many records and reports how many worked
+  /**
+   * @description Deletes Dog Breed records. Only Dog Breed records can be deleted, whatever ids are sent.
+   * A record that fails does not stop the others. Errors are logged at ERROR level so support can see the technical
+   * cause behind the friendly message.
+   * @param recordIds The ids of the records to delete.
+   * @return How many records were deleted, how many failed, and the reason for each failure.
+   */
   @AuraEnabled
+  @SuppressWarnings('PMD.AvoidDebugStatements')
   public static ActionResult deleteBreeds(List<Id> recordIds) {
-    return null;
+    ActionResult result = new ActionResult();
+
+    // Nothing to delete
+    if (recordIds == null || recordIds.isEmpty()) {
+      return result;
+    }
+
+    // Query first so only Dog Breed records can ever be deleted: an Id of another object matches nothing here,
+    // and so does an Id that no longer exists
+    List<Dog_Breed__c> records;
+    try {
+      records = [SELECT Id, Name FROM Dog_Breed__c WHERE Id IN :recordIds WITH USER_MODE];
+    } catch (QueryException error) {
+      System.debug(LoggingLevel.ERROR, 'Dog Breed lookup before delete failed: ' + error.getMessage());
+      throw buildException('You do not have permission to delete Dog Breed records.');
+    }
+
+    // allOrNone is false so one record that cannot be deleted does not stop the others;
+    // USER_MODE applies the user's permissions
+    List<Database.DeleteResult> deleteResults = Database.delete(records, false, AccessLevel.USER_MODE);
+
+    // The results come back in the same order as the records, so the index tells us which record each result belongs to
+    for (Integer i = 0; i < deleteResults.size(); i++) {
+      if (deleteResults[i].isSuccess()) {
+        result.successCount++;
+      } else {
+        result.failureCount++;
+        result.errors.add(describeFailure(records[i].Name, deleteResults[i].getErrors()[0]));
+      }
+    }
+    return result;
   }
 
-  // Looks up which API ids already exist as records; returns {API id -> record id}
+  // Calls the Dog API for one page and returns the raw JSON text; any failure becomes a readable error.
+  // Errors are logged at ERROR level so support can see the technical cause behind the friendly message
+  @SuppressWarnings('PMD.AvoidDebugStatements')
+  private static String fetchPageBody(Integer pageNumber) {
+    // Build the request: the Named Credential supplies the host, we add the page and the page size
+    HttpRequest request = new HttpRequest();
+    request.setEndpoint(ENDPOINT + '?page[number]=' + pageNumber + '&page[size]=' + PAGE_SIZE);
+    request.setMethod('GET');
+    request.setHeader('Accept', 'application/json');
+    request.setTimeout(TIMEOUT_MS);
+
+    // Send it; a timeout or network failure is turned into a message the user can read
+    HttpResponse response;
+    try {
+      response = new Http().send(request);
+    } catch (CalloutException error) {
+      // The technical detail goes to the debug log, the user gets a short message
+      System.debug(LoggingLevel.ERROR, 'Dog API callout failed: ' + error.getMessage());
+      throw buildException('Could not reach the Dog API. Please try again.');
+    }
+
+    // Anything but 200 means the API did not give us a page
+    if (response.getStatusCode() != 200) {
+      throw buildException(
+        'The Dog API answered with status ' + response.getStatusCode() + '. Please try again later.'
+      );
+    }
+    return response.getBody();
+  }
+
+  // Fills recordId on every row whose breed already exists in the org
+  private static void markExistingBreeds(BreedPage page) {
+    // Collect the API ids of the breeds on this page
+    Set<String> externalIds = new Set<String>();
+    for (BreedRow row : page.breeds) {
+      externalIds.add(row.externalId);
+    }
+
+    // One query finds which of them already exist in the org
+    Map<String, Id> recordIds = findExisting(externalIds);
+
+    // A row gets its record id when it exists, and stays empty when it does not
+    for (BreedRow row : page.breeds) {
+      row.recordId = recordIds.get(row.externalId);
+    }
+  }
+
+  // Looks up which API ids already exist as records; returns {API id -> record id}.
+  // Errors are logged at ERROR level so support can see the technical cause behind the friendly message
+  @SuppressWarnings('PMD.AvoidDebugStatements')
   private static Map<String, Id> findExisting(Set<String> externalIds) {
-    return null;
+    Map<String, Id> recordIdsByExternalId = new Map<String, Id>();
+
+    // Nothing to look up, so there is no reason to query
+    if (externalIds.isEmpty()) {
+      return recordIdsByExternalId;
+    }
+
+    try {
+      // One query for all the ids; USER_MODE applies the running user's object, field and sharing permissions
+      for (Dog_Breed__c breed : [
+        SELECT Id, External_Id__c
+        FROM Dog_Breed__c
+        WHERE External_Id__c IN :externalIds
+        WITH USER_MODE
+      ]) {
+        recordIdsByExternalId.put(breed.External_Id__c, breed.Id);
+      }
+    } catch (QueryException error) {
+      // Raised when the user may not read the object or its fields
+      System.debug(LoggingLevel.ERROR, 'Dog Breed lookup failed: ' + error.getMessage());
+      throw buildException('You do not have permission to read Dog Breed records.');
+    }
+    return recordIdsByExternalId;
+  }
+
+  // Builds the message shown for one row the database refused: the breed name followed by the reason
+  private static String describeFailure(String breedName, Database.Error error) {
+    // A duplicate external id means the breed already exists, which deserves a plain sentence
+    String reason = error.getStatusCode() == StatusCode.DUPLICATE_VALUE
+      ? 'already exists in the org'
+      : error.getMessage();
+    return describeFailure(breedName, reason);
+  }
+
+  // Builds the message shown for one failed row: the breed name followed by the reason
+  private static String describeFailure(String breedName, String reason) {
+    // A breed without a name still needs something to point at
+    String label = String.isBlank(breedName) ? 'A breed without a name' : breedName;
+    return label + ': ' + reason;
   }
 
   // Returns the midpoint of two values rounded to "decimalDigits" decimals, or null if either value is missing
@@ -196,7 +410,8 @@ public with sharing class DogBreedController {
     // The message passed here is the text the browser receives
     AuraHandledException error = new AuraHandledException(message);
 
-    // Without this, Apex's getMessage() returns a generic text instead of our message, therefore the component cannot show the cause to the user
+    // Without this, Apex's getMessage() returns a generic text instead of our message,
+    // therefore the component cannot show the cause to the user
     error.setMessage(message);
     return error;
   }
