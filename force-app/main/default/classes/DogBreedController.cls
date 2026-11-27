@@ -1,7 +1,6 @@
 public with sharing class DogBreedController {
-  // The one place the API address lives, value cannot be changed
-  private static final String ENDPOINT = 'https://dogapi.dog/api/v2/breeds';
-
+  // Named Credential alias plus the resource path; the real host and any authentication live in Setup
+  private static final String ENDPOINT = 'callout:Dog_API/breeds';
   // How many breeds we ask the API for per page
   private static final Integer PAGE_SIZE = 10;
 
@@ -122,5 +121,29 @@ public with sharing class DogBreedController {
       return null;
     }
     return ((low + high) / 2).setScale(decimalDigits, RoundingMode.HALF_UP);
+  }
+  // onverts a JSON value to a Decimal; null stays null
+  @TestVisible
+  private static Decimal toDecimal(Object value) {
+    // Go via text because a JSON number arrives as Integer, Long or Decimal depending on its size
+    return value == null ? null : Decimal.valueOf(String.valueOf(value));
+  }
+
+  // Cconverts a JSON value to an Integer; null stays null (for example "next" on the last page)
+  @TestVisible
+  private static Integer toInteger(Object value) {
+    // Go via text because a JSON number arrives as Integer, Long or Decimal depending on its size
+    return value == null ? null : Integer.valueOf(String.valueOf(value));
+  }
+
+  // Creates an exception that carries a readable message, so the component can show the root cause to the user
+  @TestVisible
+  private static AuraHandledException buildException(String message) {
+    // The message passed here is the text the browser receives
+    AuraHandledException error = new AuraHandledException(message);
+
+    // Without this, Apex's getMessage() returns a generic text instead of our message, therefore the component cannot show the cause to the user
+    error.setMessage(message);
+    return error;
   }
 }
