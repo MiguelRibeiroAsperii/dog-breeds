@@ -41,6 +41,10 @@ public with sharing class DogBreedController {
     // Country the breed comes from (origin.country in the API)
     @AuraEnabled
     public String originCountry;
+
+    // Salesforce record id when the breed already exists in the org, otherwise null
+    @AuraEnabled
+    public Id recordId;
   }
 
   // One page of results plus the paging information the footer buttons use
@@ -64,5 +68,54 @@ public with sharing class DogBreedController {
     // Total number of breeds across all pages
     @AuraEnabled
     public Integer totalRecords;
+  }
+
+  // What a create or delete action reports back to the component
+  public class ActionResult {
+    // How many records were processed successfully
+    @AuraEnabled
+    public Integer successCount = 0;
+
+    // How many records failed
+    @AuraEnabled
+    public Integer failureCount = 0;
+
+    // The error messages of the failed records
+    @AuraEnabled
+    public List<String> errors = new List<String>();
+  }
+
+  // Callable from the component: fetches one page of breeds from the Dog API and marks which ones already exist in the org
+  @AuraEnabled
+  public static BreedPage getBreedPage(Integer pageNumber) {
+    return null;
+  }
+
+  // Callable from the component: returns {API id -> record id} for the given API ids that exist in the org
+  @AuraEnabled
+  public static Map<String, Id> getExistingRecordIds(List<String> externalIds) {
+    return null;
+  }
+
+  // Callable from the component: creates one or many records from table rows and reports how many worked
+  @AuraEnabled
+  public static ActionResult createBreeds(List<BreedRow> breeds) {
+    return null;
+  }
+
+  // Callable from the component: deletes one or many records and reports how many worked
+  @AuraEnabled
+  public static ActionResult deleteBreeds(List<Id> recordIds) {
+    return null;
+  }
+
+  // Looks up which API ids already exist as records; returns {API id -> record id}
+  private static Map<String, Id> findExisting(Set<String> externalIds) {
+    return null;
+  }
+
+  // Returns the midpoint of two values rounded to "decimalDigits" decimals, or null if either value is missing
+  private static Decimal midpoint(Decimal low, Decimal high, Integer decimalDigits) {
+    return null;
   }
 }
