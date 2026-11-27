@@ -115,7 +115,12 @@ public with sharing class DogBreedController {
   }
 
   // Returns the midpoint of two values rounded to "decimalDigits" decimals, or null if either value is missing
+  @TestVisible
   private static Decimal midpoint(Decimal low, Decimal high, Integer decimalDigits) {
-    return null;
+    // We need both min and max to calculate the midpoint; if either is null, return null.
+    if (low == null || high == null) {
+      return null;
+    }
+    return ((low + high) / 2).setScale(decimalDigits, RoundingMode.HALF_UP);
   }
 }
