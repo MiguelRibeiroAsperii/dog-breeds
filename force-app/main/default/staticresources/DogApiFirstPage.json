@@ -1,0 +1,41 @@
+{
+  "data": [
+    {
+      "id": "036feed0-da8a-42c9-ab9a-57449b530b13",
+      "type": "breed",
+      "attributes": {
+        "name": "Affenpinscher",
+        "description": "The Affenpinscher is a small and playful breed of dog that was originally bred in Germany for hunting small game. They are intelligent, energetic, and affectionate, and make excellent companion dogs.",
+        "life": { "max": 16, "min": 14 },
+        "male_weight": { "max": 6, "min": 4 },
+        "female_weight": { "max": 6, "min": 4 },
+        "hypoallergenic": true,
+        "male_height": { "max": 29, "min": 23 },
+        "origin": { "era": "17th century", "region": "Central Europe", "country": "Germany" },
+        "other_names": ["Monkey Terrier", "Affen", "Diablotin Moustachu"]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "type": "breed",
+      "attributes": {
+        "name": "Sample Rounding Breed",
+        "description": "Made-up breed whose ranges produce half values, to test rounding.",
+        "life": { "max": 15, "min": 12 },
+        "male_weight": { "max": 30.5, "min": 20 },
+        "female_weight": { "max": 25, "min": 18 },
+        "hypoallergenic": false,
+        "origin": { "country": "Portugal" }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "type": "breed",
+      "attributes": {
+        "name": "Sample Sparse Breed",
+        "description": "Made-up breed with no ranges, flag or origin, to test missing data."
+      }
+    }
+  ],
+  "meta": { "pagination": { "current": 1, "next": 2, "last": 29, "records": 283 } }
+}

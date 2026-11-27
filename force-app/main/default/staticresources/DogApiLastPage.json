@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "type": "breed",
+      "attributes": {
+        "name": "Sample Last Page Breed",
+        "description": "Made-up breed on the last page, to test paging without next and last.",
+        "life": { "max": 12, "min": 10 },
+        "hypoallergenic": false
+      }
+    }
+  ],
+  "meta": { "pagination": { "records": 283, "prev": 28, "first": 1, "current": 29 } }
+}
