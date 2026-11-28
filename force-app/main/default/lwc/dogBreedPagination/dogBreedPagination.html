@@ -1,0 +1,46 @@
+<template>
+  <!-- One centered row: Previous, "Page [field] of N", Next -->
+  <div class="slds-grid slds-grid_align-center slds-grid_vertical-align-center">
+    <!-- Disabled on the first page, and while a request is running -->
+    <lightning-button
+      label="Previous"
+      icon-name="utility:chevronleft"
+      title="Go to the previous page"
+      disabled={isPreviousDisabled}
+      onclick={handlePrevious}
+    ></lightning-button>
+
+    <!-- The position, and a field to jump straight to another page. The page is requested only when the user presses
+         Enter, and the value is checked in the component, so the complaint can be shown below the row instead of
+         squeezed under this narrow field; leaving the field without Enter puts the current page number back -->
+    <span class="slds-var-m-left_medium slds-var-m-right_x-small">Page</span>
+    <lightning-input
+      class="page-input"
+      lwc:ref="pageInput"
+      type="number"
+      label="Go to page"
+      variant="label-hidden"
+      title="Type a page number and press Enter"
+      value={currentPage}
+      disabled={isLoading}
+      onkeyup={handlePageKeyUp}
+      onblur={handlePageBlur}
+    ></lightning-input>
+    <span class="slds-var-m-left_x-small slds-var-m-right_medium">of {lastPage}</span>
+
+    <!-- Disabled on the last page, and while a request is running; the icon sits after the label -->
+    <lightning-button
+      label="Next"
+      icon-name="utility:chevronright"
+      icon-position="right"
+      title="Go to the next page"
+      disabled={isNextDisabled}
+      onclick={handleNext}
+    ></lightning-button>
+  </div>
+
+  <!-- Shown under the row when the typed page is not valid; role="alert" makes screen readers announce it -->
+  <p lwc:if={errorMessage} class="slds-text-color_error slds-text-align_center slds-var-m-top_x-small" role="alert">
+    {errorMessage}
+  </p>
+</template>

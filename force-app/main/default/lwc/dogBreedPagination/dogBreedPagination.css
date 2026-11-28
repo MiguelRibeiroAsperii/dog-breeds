@@ -1,0 +1,4 @@
+/* The page number field only ever holds two digits, so it stays narrow */
+.page-input {
+  width: 3rem;
+}

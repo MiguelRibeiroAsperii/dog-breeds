@@ -1,0 +1,49 @@
+<template>
+  <!-- A card gives the page a title, an icon and the spacing used by the rest of Lightning Experience -->
+  <lightning-card title="Dog Breeds" icon-name="standard:product">
+    <!-- position: relative makes the spinner cover only this block instead of the whole screen -->
+    <div class="slds-is-relative slds-var-p-horizontal_medium">
+      <!-- Shown only while a request is running; lwc:if removes it from the page otherwise -->
+      <lightning-spinner lwc:if={isLoading} alternative-text="Loading dog breeds" size="medium"></lightning-spinner>
+
+      <!-- Shown only when loading failed; role="alert" makes screen readers announce it -->
+      <div
+        lwc:if={errorMessage}
+        class="slds-notify slds-notify_alert slds-alert_error slds-var-m-bottom_small"
+        role="alert"
+      >
+        <span class="slds-assistive-text">Error</span>
+        <h2>{errorMessage}</h2>
+      </div>
+
+      <!-- How many breeds the Dog API has in total; hidden until the first answer arrives -->
+      <p lwc:if={totalRecords} class="slds-text-body_small slds-var-m-bottom_x-small">
+        {totalRecords} breeds available from the Dog API
+      </p>
+
+      <!-- The table, our own extension of lightning-datatable (see dogBreedTable): key-field tells it which property
+           identifies a row, the checkbox column is not needed yet -->
+      <c-dog-breed-table
+        key-field="externalId"
+        data={rows}
+        columns={columns}
+        hide-checkbox-column
+        wrap-text-max-lines="3"
+      ></c-dog-breed-table>
+
+      <!-- Shown when a request finished without errors but returned no breeds -->
+      <p lwc:if={hasNoRows} class="slds-var-p-vertical_medium slds-text-align_center">No breeds to show.</p>
+    </div>
+
+    <!-- The footer slot of the card; hidden until there is a page to move around in. The footer reports the page the
+         user asked for with the event "gotopage", and this component loads it -->
+    <c-dog-breed-pagination
+      lwc:if={hasRows}
+      slot="footer"
+      current-page={currentPage}
+      last-page={lastPage}
+      is-loading={isLoading}
+      ongotopage={handleGoToPage}
+    ></c-dog-breed-pagination>
+  </lightning-card>
+</template>

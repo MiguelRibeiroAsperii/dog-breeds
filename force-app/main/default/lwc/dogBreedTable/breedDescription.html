@@ -1,0 +1,18 @@
+<template>
+  <!-- Clamps the text to 3 lines with an ellipsis; hyphens: none stops the browser from splitting words with hyphens,
+       and the title shows the full text when the mouse rests on the cell -->
+  <div
+    title={value}
+    style="
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      overflow: hidden;
+      overflow-wrap: break-word;
+      hyphens: none;
+    "
+  >
+    {value}
+  </div>
+</template>
