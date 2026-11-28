@@ -25,7 +25,7 @@ private class DogBreedControllerTest {
     String message;
     Test.startTest();
     try {
-      DogBreedController.getBreedPage(1, 'asc');
+      DogBreedController.getBreedPage(1, 'asc', null);
     } catch (AuraHandledException error) {
       message = error.getMessage();
     }
@@ -49,7 +49,7 @@ private class DogBreedControllerTest {
     System.runAs(DogBreedTestSupport.manager()) {
       // The callout runs inside startTest and stopTest so the setup data does not block it
       Test.startTest();
-      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'asc');
+      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'asc', null);
       Test.stopTest();
 
       Assert.areEqual(3, page.breeds.size());
@@ -77,7 +77,7 @@ private class DogBreedControllerTest {
 
     System.runAs(DogBreedTestSupport.manager()) {
       Test.startTest();
-      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'asc');
+      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'asc', null);
       Test.stopTest();
 
       Assert.areEqual(existing.Id, page.breeds[0].recordId, 'An existing breed carries its record id');
@@ -99,7 +99,7 @@ private class DogBreedControllerTest {
       insert existing;
 
       Test.startTest();
-      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'desc');
+      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'desc', null);
       Test.stopTest();
 
       Assert.areEqual(existing.Id, page.breeds[0].recordId, 'An existing breed carries its record id');
@@ -181,6 +181,28 @@ private class DogBreedControllerTest {
 
       Assert.areEqual(1, result.successCount);
       Assert.areEqual(0, [SELECT COUNT() FROM Dog_Breed__c WHERE Id = :existing.Id]);
+    }
+  }
+
+  /**
+   * @description Scenario: a search reaches the loader and its rows get their record id like any other page. Breed 3
+   * exists in the org, so the one match carries its record id.
+   */
+  @IsTest
+  static void getBreedPageWithASearchMarksBreedsThatAlreadyExist() {
+    Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.PagedDogApiMock(25));
+
+    System.runAs(DogBreedTestSupport.manager()) {
+      Dog_Breed__c existing = new Dog_Breed__c(Name = 'Breed 003', External_Id__c = 'id-3');
+      insert existing;
+
+      Test.startTest();
+      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'asc', 'breed 003');
+      Test.stopTest();
+
+      Assert.areEqual(1, page.breeds.size());
+      Assert.areEqual(existing.Id, page.breeds[0].recordId, 'An existing breed carries its record id');
+      Assert.areEqual(1, page.totalRecords);
     }
   }
 }

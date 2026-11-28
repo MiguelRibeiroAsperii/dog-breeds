@@ -60,12 +60,15 @@ public class DogBreedTestSupport {
   /**
    * @description A fake Dog API that serves a generated list of breeds page by page, like the real API: breed number
    * n is called "Breed 0nn" and has the id "id-n", so the list is already in A to Z order. It remembers which pages
-   * were asked for, so tests can check how many callouts a page costs.
+   * were asked for, so tests can check how many callouts a page costs. It honours the page size of the request, as the
+   * real API does, and falls back to ten breeds per page when the request names none.
    */
   public class PagedDogApiMock implements HttpCalloutMock {
     private Integer total;
     // The API page numbers that were asked for, in the order of the requests
     public List<Integer> requestedPages = new List<Integer>();
+    // The page sizes of those requests, in the same order
+    public List<Integer> requestedSizes = new List<Integer>();
 
     /**
      * @description Constructor: the number of breeds the fake API has in total
@@ -85,9 +88,14 @@ public class DogBreedTestSupport {
       Integer page = Integer.valueOf(request.getEndpoint().substringBetween('page[number]=', '&'));
       requestedPages.add(page);
 
-      // Ten breeds per page, as the code asks for; the last page may hold fewer
+      // The page size sits after "page[size]="; a request that does not name one gets ten breeds per page
+      String sizeText = request.getEndpoint().substringAfter('page[size]=');
+      Integer pageSize = String.isBlank(sizeText) ? 10 : Integer.valueOf(sizeText);
+      requestedSizes.add(pageSize);
+
+      // The requested number of breeds per page; the last page may hold fewer
       List<Object> items = new List<Object>();
-      for (Integer position = (page - 1) * 10 + 1; position <= Math.min(page * 10, total); position++) {
+      for (Integer position = (page - 1) * pageSize + 1; position <= Math.min(page * pageSize, total); position++) {
         items.add(
           new Map<String, Object>{
             'id' => 'id-' + position,
@@ -97,7 +105,7 @@ public class DogBreedTestSupport {
       }
 
       // Like the real API, "next" and "last" are left out on the last page
-      Integer lastPage = Math.ceil(total / 10.0).intValue();
+      Integer lastPage = Math.ceil(total / (pageSize * 1.0)).intValue();
       Map<String, Object> pagination = new Map<String, Object>{ 'current' => page, 'records' => total };
       if (page < lastPage) {
         pagination.put('next', page + 1);

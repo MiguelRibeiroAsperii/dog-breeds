@@ -15,7 +15,7 @@ private class DogBreedPageLoaderTest {
   private static String errorMessageFromLoad(String direction) {
     String message;
     try {
-      DogBreedPageLoader.load(1, direction);
+      DogBreedPageLoader.load(1, direction, null);
     } catch (AuraHandledException error) {
       message = error.getMessage();
     }
@@ -36,7 +36,7 @@ private class DogBreedPageLoaderTest {
 
     // Missing, zero and negative page numbers all ask for page 1
     for (Integer badInput : new List<Integer>{ null, 0, -5 }) {
-      DogBreedPageLoader.load(badInput, 'asc');
+      DogBreedPageLoader.load(badInput, 'asc', null);
     }
 
     Assert.areEqual(new List<Integer>{ 1, 1, 1 }, mock.requestedPages, 'Every bad input asks for page 1');
@@ -52,7 +52,7 @@ private class DogBreedPageLoaderTest {
       DogBreedTestSupport.PagedDogApiMock mock = new DogBreedTestSupport.PagedDogApiMock(25);
       Test.setMock(HttpCalloutMock.class, mock);
 
-      DogBreedController.BreedPage page = DogBreedPageLoader.load(2, direction);
+      DogBreedController.BreedPage page = DogBreedPageLoader.load(2, direction, null);
 
       Assert.areEqual('Breed 011', page.breeds[0].name, 'Direction ' + direction + ' should list from A to Z');
       Assert.areEqual(new List<Integer>{ 2 }, mock.requestedPages);
@@ -79,7 +79,7 @@ private class DogBreedPageLoaderTest {
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'desc');
+    DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'desc', null);
     Test.stopTest();
 
     Assert.areEqual(10, page.breeds.size());
@@ -102,7 +102,7 @@ private class DogBreedPageLoaderTest {
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(2, 'desc');
+    DogBreedController.BreedPage page = DogBreedPageLoader.load(2, 'desc', null);
     Test.stopTest();
 
     Assert.areEqual(10, page.breeds.size());
@@ -123,7 +123,7 @@ private class DogBreedPageLoaderTest {
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(3, 'desc');
+    DogBreedController.BreedPage page = DogBreedPageLoader.load(3, 'desc', null);
     Test.stopTest();
 
     Assert.areEqual(5, page.breeds.size());
@@ -143,7 +143,7 @@ private class DogBreedPageLoaderTest {
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'desc');
+    DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'desc', null);
     Test.stopTest();
 
     Assert.areEqual(10, page.breeds.size());
@@ -163,7 +163,7 @@ private class DogBreedPageLoaderTest {
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(4, 'desc');
+    DogBreedController.BreedPage page = DogBreedPageLoader.load(4, 'desc', null);
     Test.stopTest();
 
     Assert.isTrue(page.breeds.isEmpty(), 'There is nothing beyond the last page');
@@ -184,5 +184,149 @@ private class DogBreedPageLoaderTest {
       'The Dog API did not say how many breeds it has, so the list cannot be sorted Z to A.',
       errorMessageFromLoad('desc')
     );
+  }
+
+  /**
+   * @description Scenario: a search looks at every breed, not only at the first API page. Among 250 breeds, "199" is
+   * found only on the third page of 100, and the whole list costs three callouts of 100 breeds each.
+   */
+  @IsTest
+  static void loadSearchFindsBreedsOnEveryApiPage() {
+    DogBreedTestSupport.PagedDogApiMock mock = new DogBreedTestSupport.PagedDogApiMock(250);
+    Test.setMock(HttpCalloutMock.class, mock);
+
+    DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'asc', 'breed 199');
+
+    Assert.areEqual(1, page.breeds.size());
+    Assert.areEqual('Breed 199', page.breeds[0].name);
+    Assert.areEqual(1, page.totalRecords, 'The total counts the matches, not the whole list');
+    Assert.areEqual(1, page.lastPage);
+    Assert.isNull(page.nextPage);
+    Assert.areEqual(new List<Integer>{ 1, 2, 3 }, mock.requestedPages);
+    Assert.areEqual(new List<Integer>{ 100, 100, 100 }, mock.requestedSizes);
+  }
+
+  /**
+   * @description Scenario: the matches are paged like any list. With 25 matches, page 2 holds matches 11 to 20 and
+   * page 3 holds the last five and has no next page.
+   */
+  @IsTest
+  static void loadSearchPagesTheMatches() {
+    Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.PagedDogApiMock(25));
+
+    DogBreedController.BreedPage second = DogBreedPageLoader.load(2, 'asc', 'breed');
+    DogBreedController.BreedPage third = DogBreedPageLoader.load(3, 'asc', 'breed');
+
+    Assert.areEqual(10, second.breeds.size());
+    Assert.areEqual('Breed 011', second.breeds[0].name);
+    Assert.areEqual(3, second.nextPage);
+    Assert.areEqual(3, second.lastPage);
+    Assert.areEqual(25, second.totalRecords);
+    Assert.areEqual(5, third.breeds.size());
+    Assert.areEqual('Breed 025', third.breeds[4].name);
+    Assert.isNull(third.nextPage);
+  }
+
+  /**
+   * @description Scenario: a search sorted from Z to A shows the matches in reverse, so page 1 starts with the last
+   * match.
+   */
+  @IsTest
+  static void loadSearchCanBeSortedFromZToA() {
+    Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.PagedDogApiMock(25));
+
+    DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'desc', 'breed');
+
+    Assert.areEqual(10, page.breeds.size());
+    Assert.areEqual('Breed 025', page.breeds[0].name);
+    Assert.areEqual('Breed 016', page.breeds[9].name);
+    Assert.areEqual(25, page.totalRecords);
+  }
+
+  /**
+   * @description Scenario: nothing matches, so the page is empty but still has valid paging numbers: one page, no
+   * next page, no matches.
+   */
+  @IsTest
+  static void loadSearchWithoutMatchesReturnsAnEmptyPage() {
+    Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.PagedDogApiMock(25));
+
+    DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'asc', 'zzz');
+
+    Assert.isTrue(page.breeds.isEmpty());
+    Assert.areEqual(0, page.totalRecords);
+    Assert.areEqual(1, page.currentPage);
+    Assert.areEqual(1, page.lastPage);
+    Assert.isNull(page.nextPage);
+  }
+
+  /**
+   * @description Scenario: a page number beyond the last page of the matches returns an empty page instead of
+   * failing, as an API page beyond the end does.
+   */
+  @IsTest
+  static void loadSearchBeyondTheLastPageReturnsAnEmptyPage() {
+    Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.PagedDogApiMock(25));
+
+    DogBreedController.BreedPage page = DogBreedPageLoader.load(9, 'asc', 'breed');
+
+    Assert.isTrue(page.breeds.isEmpty());
+    Assert.areEqual(9, page.currentPage);
+    Assert.areEqual(3, page.lastPage);
+  }
+
+  /**
+   * @description Scenario: capitals do not matter, spaces around the text do not matter, and every word has to be
+   * found: "  BREED 003 " finds one breed, "breed missing" finds none.
+   */
+  @IsTest
+  static void loadSearchIgnoresCapitalsAndNeedsEveryWord() {
+    Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.PagedDogApiMock(25));
+
+    DogBreedController.BreedPage found = DogBreedPageLoader.load(1, 'asc', '  BREED 003 ');
+    DogBreedController.BreedPage notFound = DogBreedPageLoader.load(1, 'asc', 'breed missing');
+
+    Assert.areEqual(1, found.breeds.size());
+    Assert.areEqual('Breed 003', found.breeds[0].name);
+    Assert.isTrue(notFound.breeds.isEmpty());
+  }
+
+  /**
+   * @description Scenario: the search also looks at the description and the origin, and a breed without a
+   * description or origin is never found by the word "null".
+   */
+  @IsTest
+  static void loadSearchLooksAtDescriptionAndOrigin() {
+    String body =
+      '{"data":[' +
+      '{"id":"a","attributes":{"name":"Akita","description":"Loyal guard dog","origin":{"country":"Japan"}}},' +
+      '{"id":"b","attributes":{"name":"Beagle","description":"Merry hound","origin":{"country":"England"}}},' +
+      '{"id":"c","attributes":{"name":"Corgi"}}' +
+      '],"meta":{"pagination":{"current":1,"records":3}}}';
+    Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.DogApiMock(200, body));
+
+    Assert.areEqual('Akita', DogBreedPageLoader.load(1, 'asc', 'JAPAN').breeds[0].name, 'Found by origin');
+    Assert.areEqual('Beagle', DogBreedPageLoader.load(1, 'asc', 'hound').breeds[0].name, 'Found by description');
+    Assert.isTrue(DogBreedPageLoader.load(1, 'asc', 'null').breeds.isEmpty(), 'A missing value is not the word null');
+  }
+
+  /**
+   * @description Scenario: an unknown direction is refused even when a search is given, and before any callout is
+   * made.
+   */
+  @IsTest
+  static void loadSearchFailsOnAnUnknownDirectionWithoutCallingTheApi() {
+    DogBreedTestSupport.PagedDogApiMock mock = new DogBreedTestSupport.PagedDogApiMock(25);
+    Test.setMock(HttpCalloutMock.class, mock);
+    String message;
+
+    try {
+      DogBreedPageLoader.load(1, 'sideways', 'breed');
+    } catch (AuraHandledException error) {
+      message = error.getMessage();
+    }
+
+    Assert.areEqual('The sort direction must be "asc" or "desc".', message);
+    Assert.isTrue(mock.requestedPages.isEmpty(), 'No callout is made for a request that cannot be answered');
   }
 }

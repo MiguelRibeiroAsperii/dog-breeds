@@ -1,6 +1,7 @@
 /**
- * @description Builds the page of breeds the table asks for, in the sort direction the user chose. The Dog API sends
- * its list from A to Z and cannot sort, so A to Z is one API page and Z to A is cut from the end of the list.
+ * @description Builds the page of breeds the table asks for, in the sort direction the user chose and, if the user
+ * searched, only the breeds that match. The Dog API sends its list from A to Z and can neither sort nor search, so
+ * A to Z is one API page, Z to A is cut from the end of the list, and a search reads the whole list and filters it.
  */
 public with sharing class DogBreedPageLoader {
   /**
@@ -17,16 +18,25 @@ public with sharing class DogBreedPageLoader {
   private static final Integer PAGE_SIZE = DogApiClient.PAGE_SIZE;
 
   /**
-   * @description Loads one page of breeds sorted by breed name. The API sends the breeds from A to Z, so ascending is
-   * its own page; descending is cut from the end of that list and reversed, which needs at most three callouts
-   * instead of reading every page.
+   * @description Loads one page of breeds sorted by breed name. Without a search, the API sends the breeds from A to
+   * Z, so ascending is its own page; descending is cut from the end of that list and reversed, which needs at most
+   * three callouts instead of reading every page. With a search, the whole list is read and filtered first.
    * @param pageNumber The page to load; a missing or non-positive value loads page 1.
    * @param sortDirection "asc" for A to Z or "desc" for Z to A; a missing or empty value means A to Z.
+   * @param searchTerm The words to look for in the name, description and origin of the breeds; a missing or blank
+   * value means no search. Every word has to be found, and capitals do not matter.
    * @return The page of breeds with its paging information.
    */
-  public static DogBreedController.BreedPage load(Integer pageNumber, String sortDirection) {
-    // Page numbers start at 1; anything missing or lower falls back to the first page
-    Integer requestedPage = (pageNumber == null || pageNumber < 1) ? 1 : pageNumber;
+  public static DogBreedController.BreedPage load(Integer pageNumber, String sortDirection, String searchTerm) {
+    Integer requestedPage = toValidPage(pageNumber);
+
+    // It is checked first so that no callout is wasted on a request that cannot be answered
+    requireKnownDirection(sortDirection);
+
+    // A search works on the whole list, whatever the direction
+    if (!String.isBlank(searchTerm)) {
+      return loadSearchPage(requestedPage, sortDirection, searchTerm);
+    }
 
     // A to Z is the order of the API itself, so it is the answer when no direction was given
     if (String.isBlank(sortDirection) || sortDirection == ASCENDING) {
@@ -34,12 +44,73 @@ public with sharing class DogBreedPageLoader {
     }
 
     // Z to A is built from the end of that list
-    if (sortDirection == DESCENDING) {
-      return loadDescendingPage(requestedPage);
+    return loadDescendingPage(requestedPage);
+  }
+
+  // Page numbers start at 1; anything missing or lower falls back to the first page
+  private static Integer toValidPage(Integer pageNumber) {
+    return (pageNumber == null || pageNumber < 1) ? 1 : pageNumber;
+  }
+
+  // Anything but the two known directions (or none, which means A to Z) is a mistake of the caller: failing is better
+  // than guessing an order
+  private static void requireKnownDirection(String sortDirection) {
+    if (!String.isBlank(sortDirection) && sortDirection != ASCENDING && sortDirection != DESCENDING) {
+      throw DogBreedErrors.build('The sort direction must be "' + ASCENDING + '" or "' + DESCENDING + '".');
+    }
+  }
+
+  // Builds one page of the breeds that match the search. The API cannot search, so every breed is read, the matching
+  // ones are kept in the order of the API (A to Z), and the requested page is cut out of that list, from its end when
+  // the direction is Z to A. The paging numbers describe the matches, not the whole list.
+  private static DogBreedController.BreedPage loadSearchPage(
+    Integer pageNumber,
+    String sortDirection,
+    String searchTerm
+  ) {
+    // Lower case and split on spaces, so "GOLD retr" finds "Golden Retriever"
+    List<String> words = searchTerm.trim().toLowerCase().split('\\s+');
+    List<DogBreedController.BreedRow> matches = new List<DogBreedController.BreedRow>();
+    for (DogBreedController.BreedRow breed : DogApiClient.getAllBreeds()) {
+      if (matchesAllWords(breed, words)) {
+        matches.add(breed);
+      }
     }
 
-    // Anything else is a mistake of the caller: failing is better than guessing an order
-    throw DogBreedErrors.build('The sort direction must be "' + ASCENDING + '" or "' + DESCENDING + '".');
+    // The same paging numbers an API page carries, worked out for the matches; there is always at least one page
+    Integer total = matches.size();
+    DogBreedController.BreedPage page = new DogBreedController.BreedPage();
+    page.currentPage = pageNumber;
+    page.totalRecords = total;
+    page.lastPage = Math.max(1, divide(total, PAGE_SIZE, RoundingMode.CEILING));
+    page.nextPage = pageNumber < page.lastPage ? pageNumber + 1 : null;
+
+    // A page beyond the last one has nothing to show
+    if (pageNumber > page.lastPage) {
+      return page;
+    }
+
+    // Position i of the shown list is breed i of the matches from A to Z, or breed total - 1 - i from Z to A
+    Boolean fromTheEnd = sortDirection == DESCENDING;
+    Integer firstPosition = (pageNumber - 1) * PAGE_SIZE;
+    Integer endPosition = Math.min(firstPosition + PAGE_SIZE, total);
+    for (Integer position = firstPosition; position < endPosition; position++) {
+      page.breeds.add(matches[fromTheEnd ? total - 1 - position : position]);
+    }
+    return page;
+  }
+
+  // True when every word is found in the name, the description or the origin of the breed. A missing value counts as
+  // empty text, so it can never match by accident (joining a null directly would write the word "null").
+  private static Boolean matchesAllWords(DogBreedController.BreedRow breed, List<String> words) {
+    List<String> parts = new List<String>{ breed.name ?? '', breed.description ?? '', breed.originCountry ?? '' };
+    String text = String.join(parts, ' ').toLowerCase();
+    for (String word : words) {
+      if (!text.contains(word)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   // Builds one page of the list read from Z to A. The API only sends the list from A to Z, so the page is cut out of

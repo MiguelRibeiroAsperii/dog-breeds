@@ -16,6 +16,14 @@ public with sharing class DogApiClient {
    */
   public static final Integer PAGE_SIZE = 10;
 
+  // How many breeds we ask for per page when we read the whole list (for the search): the fewer the pages, the fewer
+  // the callouts. If the API sends fewer than this per page, the loop in getAllBreeds simply needs more pages.
+  private static final Integer FULL_LIST_PAGE_SIZE = 100;
+
+  // The most callouts one search may make. Salesforce allows 100 per request; this keeps a safe distance from that
+  // and stops the loop if the API ever sends a paging block that never ends.
+  private static final Integer MAX_FULL_LIST_CALLOUTS = 50;
+
   // ---- Dog API response shapes ----
   // These classes mirror the JSON from the API so JSON.deserialize can fill them in one call.
   // They are private: only the parser sees them, the component never receives them.
@@ -93,10 +101,40 @@ public with sharing class DogApiClient {
    * @param apiPage The API page to read, counted from 1.
    * @return The breeds of that page with the paging information of the API.
    */
-  @SuppressWarnings('PMD.AvoidDebugStatements')
   public static DogBreedController.BreedPage getPage(Integer apiPage) {
+    return getPage(apiPage, PAGE_SIZE);
+  }
+
+  /**
+   * @description Reads the whole list of breeds, in the order the API sends them (A to Z by breed name). The API has
+   * no search, so the search reads everything and filters it here in Apex. The pages are large to keep the number of
+   * callouts low, and the loop follows the "next" page the API names, so it works whatever page size the API really
+   * allows. It fails with a readable message if the list would need more callouts than we allow.
+   * @return Every breed the API has.
+   */
+  public static List<DogBreedController.BreedRow> getAllBreeds() {
+    List<DogBreedController.BreedRow> allBreeds = new List<DogBreedController.BreedRow>();
+    Integer pageNumber = 1;
+    Integer callouts = 0;
+
+    // The API leaves "next" out on the last page, which ends the loop
+    while (pageNumber != null) {
+      if (callouts == MAX_FULL_LIST_CALLOUTS) {
+        throw DogBreedErrors.build('The Dog API list is too long to search. Please browse the pages instead.');
+      }
+      DogBreedController.BreedPage page = getPage(pageNumber, FULL_LIST_PAGE_SIZE);
+      callouts++;
+      allBreeds.addAll(page.breeds);
+      pageNumber = page.nextPage;
+    }
+    return allBreeds;
+  }
+
+  // Reads one page of the given size; the public methods above choose the size
+  @SuppressWarnings('PMD.AvoidDebugStatements')
+  private static DogBreedController.BreedPage getPage(Integer apiPage, Integer pageSize) {
     // Ask the API for the page
-    String body = fetchPageBody(apiPage);
+    String body = fetchPageBody(apiPage, pageSize);
 
     // Convert the JSON
     try {
@@ -110,10 +148,10 @@ public with sharing class DogApiClient {
   // Calls the Dog API for one page and returns the raw JSON text; any failure becomes a readable error.
   // Errors are logged at ERROR level so support can see the technical cause behind the friendly message
   @SuppressWarnings('PMD.AvoidDebugStatements')
-  private static String fetchPageBody(Integer pageNumber) {
+  private static String fetchPageBody(Integer pageNumber, Integer pageSize) {
     // Build the request: the Named Credential supplies the host, we add the page and the page size
     HttpRequest request = new HttpRequest();
-    request.setEndpoint(ENDPOINT + '?page[number]=' + pageNumber + '&page[size]=' + PAGE_SIZE);
+    request.setEndpoint(ENDPOINT + '?page[number]=' + pageNumber + '&page[size]=' + pageSize);
     request.setMethod('GET');
     request.setHeader('Accept', 'application/json');
     request.setTimeout(TIMEOUT_MS);

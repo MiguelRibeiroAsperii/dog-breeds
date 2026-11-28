@@ -83,6 +83,24 @@ const COLUMNS = [
   { type: "action", fixedWidth: 60, typeAttributes: { rowActions: getRowActions, menuAlignment: "auto" } }
 ].map((column) => ({ ...column, hideDefaultActions: true }));
 
+// The words each action uses in its messages
+const ACTION_TEXT = {
+  create: { infinitive: "create", past: "created", done: "saved in the org" },
+  delete: { infinitive: "delete", past: "deleted", done: "removed from the org" }
+};
+
+// "1 breed" or "3 breeds": the count together with the correct form of the word
+function countBreeds(count) {
+  return count === 1 ? "1 breed" : `${count} breeds`;
+}
+
+// Joins the reasons of the failed rows into one sentence. A toast is small, so only the first three are listed.
+function summarizeErrors(errors) {
+  const shown = errors.slice(0, 3).join(" ");
+  const hidden = errors.length - 3;
+  return hidden > 0 ? `${shown} And ${hidden} more.` : shown;
+}
+
 // Copies from a table row only the fields Apex expects. The row also carries fields the table made up, such as inOrg,
 // and the call to Apex should not depend on how the table works.
 function toBreedPayload(row) {
@@ -115,6 +133,12 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
   sortedBy = "name";
   // The sort direction: "asc" (A to Z) or "desc" (Z to A). Apex sorts the whole list, not just this page.
   sortDirection = "asc";
+  // The search text that is applied, without the spaces around it; empty means no search. Apex looks for it in all
+  // the breeds, not only in this page, and the table shows the matches page by page.
+  searchTerm = "";
+  // The ids (externalId) of the rows the user ticked in the table. Only rows of the current page can be ticked: the
+  // selection is emptied whenever a page is loaded, so it never refers to rows that are no longer on screen.
+  selectedIds = [];
   // True while a request is running; drives the spinner
   isLoading = false;
   // The message shown when loading failed; undefined means no error
@@ -130,7 +154,7 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
     this.loadPage(1);
   }
 
-  // Loads one page from Apex in the current sort direction and shows it.
+  // Loads one page from Apex in the current sort direction, among the breeds that match the search, and shows it.
   // Resolves to false when this request failed, so the caller can undo what depended on it; true otherwise.
   async loadPage(pageNumber) {
     // Take a number for this request; any later request will have a higher one
@@ -143,8 +167,13 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
 
     try {
       // Wait for Apex to call the Dog API and check the org. Apex builds the page in the chosen direction from the
-      // whole list, so Next and Previous keep the order the user picked.
-      const page = await getBreedPage({ pageNumber, sortDirection: this.sortDirection });
+      // whole list, and keeps only the breeds that match the search, so Next and Previous keep the order the user
+      // picked and the search the user made.
+      const page = await getBreedPage({
+        pageNumber,
+        sortDirection: this.sortDirection,
+        searchTerm: this.searchTerm
+      });
 
       // A newer request has started: this answer is out of date, so ignore it
       if (thisRequest !== this.requestCounter) {
@@ -153,6 +182,8 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
 
       // Copy each breed and add the "In org" flag the table needs; recordId stays on the row for later actions
       this.rows = page.breeds.map((breed) => ({ ...breed, inOrg: Boolean(breed.recordId) }));
+      // The new page has new rows, so whatever was ticked before no longer applies
+      this.selectedIds = [];
       this.totalRecords = page.totalRecords;
       // Remember the position only now: a failed request leaves the footer matching the rows still on screen.
       // If the API sent no paging block, fall back to the page we asked for.
@@ -186,6 +217,67 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
     return !this.isLoading && !this.errorMessage && !this.hasRows;
   }
 
+  // True while a search text is applied
+  get isSearching() {
+    return this.searchTerm !== "";
+  }
+
+  // The line above the table. Without a search it tells how many breeds the Dog API has (nothing until the first
+  // answer arrives); with a search it tells how many breeds match.
+  get totalText() {
+    if (this.isSearching) {
+      const verb = this.totalRecords === 1 ? "matches" : "match";
+      return `${countBreeds(this.totalRecords)} ${verb} "${this.searchTerm}"`;
+    }
+    return this.totalRecords ? `${this.totalRecords} breeds available from the Dog API` : "";
+  }
+
+  // What the table area says when the answer has no breeds
+  get emptyText() {
+    return this.isSearching
+      ? "No breed matches your search. Clear the search to see all breeds."
+      : "No breeds to show.";
+  }
+
+  // True when the search box has to be on the page: once there are breeds, and also while a search that found nothing
+  // is on, because the box is how the user gets out of it
+  get showSearch() {
+    return this.hasRows || this.isSearching;
+  }
+
+  // The ticked rows, as row objects of the current page
+  get selectedRows() {
+    return this.rows.filter((row) => this.selectedIds.includes(row.externalId));
+  }
+
+  // Ticked breeds that are not in the org yet: these are the ones "Create selected" creates
+  get rowsToCreate() {
+    return this.selectedRows.filter((row) => !row.inOrg);
+  }
+
+  // Ticked breeds that already are in the org: these are the ones "Delete selected" deletes
+  get rowsToDelete() {
+    return this.selectedRows.filter((row) => row.inOrg);
+  }
+
+  // The button labels carry the count, so the user sees how many breeds a click will create or delete
+  get createLabel() {
+    return `Create selected (${this.rowsToCreate.length})`;
+  }
+
+  get deleteLabel() {
+    return `Delete selected (${this.rowsToDelete.length})`;
+  }
+
+  // A button is off while there is nothing for it to do, and while a request is running
+  get isCreateDisabled() {
+    return this.isLoading || this.rowsToCreate.length === 0;
+  }
+
+  get isDeleteDisabled() {
+    return this.isLoading || this.rowsToDelete.length === 0;
+  }
+
   // The user clicked the Breed Name header: the event detail holds the column and the direction. The Dog API has no
   // sort option, so Apex builds the requested order from the whole list, and the table starts again from page 1 of it.
   async handleSort(event) {
@@ -212,15 +304,59 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
     this.loadPage(this.currentPage);
   }
 
+  // The user ticked or unticked rows: the event detail holds all the rows that are ticked now
+  handleRowSelection(event) {
+    this.selectedIds = event.detail.selectedRows.map((row) => row.externalId);
+  }
+
+  // The user pressed Enter in the search box or its clear button. The search runs in Apex over all the breeds, which
+  // takes a moment, so it starts on this deliberate action and not on every key. It always starts from page 1 of
+  // the matches.
+  async handleSearchCommit(event) {
+    const input = event.target;
+    const newTerm = input.value.trim();
+    // Pressing Enter again on the same text would only repeat the same request
+    if (newTerm === this.searchTerm) {
+      return;
+    }
+    const previousTerm = this.searchTerm;
+    this.searchTerm = newTerm;
+
+    // If the request fails, the rows on screen still belong to the old search, so the search goes back to match them
+    const succeeded = await this.loadPage(1);
+    if (!succeeded) {
+      this.searchTerm = previousTerm;
+      input.value = previousTerm;
+    }
+  }
+
+  // The user changed the text of the search box. Only emptying the box matters here: it ends the search at once, as
+  // the clear button does; any other text waits for Enter.
+  handleSearchChange(event) {
+    if (event.target.value === "" && this.isSearching) {
+      this.handleSearchCommit(event);
+    }
+  }
+
+  // The "Create selected" button: creates every ticked breed that is not in the org yet
+  handleCreateSelected() {
+    this.runAction(() => this.createRows(this.rowsToCreate));
+  }
+
+  // The "Delete selected" button: deletes every ticked breed that is in the org, after a confirmation
+  handleDeleteSelected() {
+    this.runAction(() => this.deleteRows(this.rowsToDelete));
+  }
+
   // The user picked an entry of a row menu: the event detail holds the action name and the row it was chosen on
   handleRowAction(event) {
     const { action, row } = event.detail;
     switch (action.name) {
       case "create":
-        this.runAction(() => this.createRow(row));
+        this.runAction(() => this.createRows([row]));
         break;
       case "delete":
-        this.runAction(() => this.deleteRow(row));
+        this.runAction(() => this.deleteRows([row]));
         break;
       case "navigate":
         // Leaving the page needs no spinner and no refresh
@@ -256,27 +392,28 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
     await this.loadPage(this.currentPage);
   }
 
-  // Creates a record from the data of the row
-  async createRow(row) {
-    const result = await createBreeds({ breeds: [toBreedPayload(row)] });
-    this.reportResult(result, "Could not create the breed", "Breed created", `${row.name} was saved in the org.`);
+  // Creates records from the data of the given rows; one row (the row menu) and many rows (the button) work the same
+  async createRows(rows) {
+    const result = await createBreeds({ breeds: rows.map(toBreedPayload) });
+    this.reportResult(result, "create", rows);
   }
 
-  // Deletes the record of the row, after asking the user to confirm
-  async deleteRow(row) {
-    // Deleting cannot be taken back from this page, so the user must agree first
+  // Deletes the records of the given rows, after asking the user to confirm
+  async deleteRows(rows) {
+    // Deleting cannot be taken back from this page, so the user must agree first; the message says how many go
     const confirmed = await LightningConfirm.open({
-      message: `Delete ${row.name} from the org?`,
+      message:
+        rows.length === 1 ? `Delete ${rows[0].name} from the org?` : `Delete ${countBreeds(rows.length)} from the org?`,
       variant: "header",
-      label: "Delete breed",
+      label: rows.length === 1 ? "Delete breed" : "Delete breeds",
       theme: "warning"
     });
     if (!confirmed) {
       // Tells runAction that nothing happened
       return false;
     }
-    const result = await deleteBreeds({ recordIds: [row.recordId] });
-    this.reportResult(result, "Could not delete the breed", "Breed deleted", `${row.name} was removed from the org.`);
+    const result = await deleteBreeds({ recordIds: rows.map((row) => row.recordId) });
+    this.reportResult(result, "delete", rows);
     // The user went through with it, so runAction must reload the table
     return true;
   }
@@ -289,15 +426,29 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
     });
   }
 
-  // Shows the outcome of createBreeds or deleteBreeds as a toast. Apex reports a failed row in the result instead of
+  // Shows the outcome of createBreeds or deleteBreeds as one toast with the counts: green when every row worked,
+  // yellow when some did and some did not, red when none did. Apex reports a failed row in the result instead of
   // throwing, so the counts are checked here. A result with no success counts as a failure too: it happens when the
   // record to delete no longer exists, and then nothing was changed.
-  reportResult(result, failureTitle, successTitle, successMessage) {
-    if (result.failureCount > 0 || result.successCount === 0) {
-      const reason = result.errors.length > 0 ? result.errors.join(" ") : "Nothing was changed. The table will reload.";
-      showToast(this, "error", failureTitle, reason);
+  reportResult(result, action, rows) {
+    const text = ACTION_TEXT[action];
+    const { successCount, failureCount, errors } = result;
+
+    if (successCount === 0) {
+      const reason = errors.length > 0 ? summarizeErrors(errors) : "Nothing was changed. The table will reload.";
+      showToast(this, "error", `Could not ${text.infinitive} ${countBreeds(rows.length)}`, reason);
+    } else if (failureCount > 0) {
+      showToast(
+        this,
+        "warning",
+        `${countBreeds(successCount)} ${text.past}, ${failureCount} failed`,
+        summarizeErrors(errors)
+      );
     } else {
-      showToast(this, "success", successTitle, successMessage);
+      // A single breed is named; for several the count in the title is enough
+      const message =
+        rows.length === 1 ? `${rows[0].name} was ${text.done}.` : `Every selected breed was ${text.done}.`;
+      showToast(this, "success", `${countBreeds(successCount)} ${text.past}`, message);
     }
   }
 }

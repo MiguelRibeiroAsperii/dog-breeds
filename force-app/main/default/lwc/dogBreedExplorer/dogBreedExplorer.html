@@ -23,29 +23,67 @@
         ></lightning-button>
       </div>
 
-      <!-- How many breeds the Dog API has in total; hidden until the first answer arrives -->
-      <p lwc:if={totalRecords} class="slds-text-body_small slds-var-m-bottom_x-small">
-        {totalRecords} breeds available from the Dog API
-      </p>
+      <!-- The search box, shown once there are rows to search. Pressing Enter (the "commit" event) searches all the
+           breeds of the Dog API by name, description and origin, and the table shows the matches. The clear button
+           ends the search. No value is bound to it, so what the user types is never rewritten while typing -->
+      <lightning-input
+        lwc:if={showSearch}
+        class="slds-size_1-of-1 slds-medium-size_1-of-2 slds-var-m-bottom_small"
+        type="search"
+        label="Search all breeds"
+        variant="label-hidden"
+        placeholder="Search all breeds by name, description or origin, then press Enter"
+        oncommit={handleSearchCommit}
+        onchange={handleSearchChange}
+      ></lightning-input>
+
+      <!-- The line above the table: the total on the left, the buttons that act on the ticked rows on the right. The
+           labels of the buttons carry the number of breeds a click will create or delete -->
+      <div class="slds-grid slds-wrap slds-grid_vertical-align-center slds-grid_align-spread slds-var-m-bottom_x-small">
+        <!-- How many breeds the Dog API has, or how many match the search; empty until the first answer arrives -->
+        <p class="slds-text-body_small">{totalText}</p>
+        <div>
+          <lightning-button
+            class="slds-var-m-right_x-small"
+            label={createLabel}
+            title="Create the ticked breeds that are not in the org yet"
+            icon-name="utility:add"
+            variant="brand-outline"
+            disabled={isCreateDisabled}
+            onclick={handleCreateSelected}
+          ></lightning-button>
+          <lightning-button
+            label={deleteLabel}
+            title="Delete the ticked breeds that are already in the org"
+            icon-name="utility:delete"
+            variant="destructive-text"
+            disabled={isDeleteDisabled}
+            onclick={handleDeleteSelected}
+          ></lightning-button>
+        </div>
+      </div>
 
       <!-- The table, our own extension of lightning-datatable (see dogBreedTable): key-field tells it which property
-           identifies a row, the checkbox column is not needed yet. sorted-by and sorted-direction draw the arrow in
-           the header, and the sort event tells this component which header the user clicked. The rowaction event
-           reports the entry picked in a row menu -->
+           identifies a row, and the checkbox column lets the user tick rows; selected-rows is the list of ticked rows
+           (it is emptied when a new page loads) and rowselection reports a change. sorted-by and sorted-direction draw
+           the arrow in the header, and the sort event tells this component which header the user clicked. The rowaction
+           event reports the entry picked in a row menu -->
       <c-dog-breed-table
         key-field="externalId"
         data={rows}
         columns={columns}
-        hide-checkbox-column
+        selected-rows={selectedIds}
         wrap-text-max-lines="3"
         sorted-by={sortedBy}
         sorted-direction={sortDirection}
         onsort={handleSort}
         onrowaction={handleRowAction}
+        onrowselection={handleRowSelection}
       ></c-dog-breed-table>
 
-      <!-- Shown when a request finished without errors but returned no breeds -->
-      <p lwc:if={hasNoRows} class="slds-var-p-vertical_medium slds-text-align_center">No breeds to show.</p>
+      <!-- Shown when a request finished without errors but returned no breeds: nothing to list, or no breed matches the
+           search -->
+      <p lwc:if={hasNoRows} class="slds-var-p-vertical_medium slds-text-align_center">{emptyText}</p>
     </div>
 
     <!-- The footer slot of the card; hidden until there is a page to move around in. The footer reports the page the

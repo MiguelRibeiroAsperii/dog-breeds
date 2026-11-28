@@ -220,4 +220,61 @@ private class DogApiClientTest {
 
     Assert.areEqual('Could not reach the Dog API. Please try again.', errorMessageFromGetPage());
   }
+
+  /**
+   * @description Scenario: reading the whole list asks for pages of 100 and follows the "next" page of the API. With
+   * 250 breeds that is three callouts, and the breeds come back in the order of the API.
+   */
+  @IsTest
+  static void getAllBreedsFollowsTheNextPage() {
+    DogBreedTestSupport.PagedDogApiMock mock = new DogBreedTestSupport.PagedDogApiMock(250);
+    Test.setMock(HttpCalloutMock.class, mock);
+
+    List<DogBreedController.BreedRow> breeds = DogApiClient.getAllBreeds();
+
+    Assert.areEqual(250, breeds.size());
+    Assert.areEqual('Breed 001', breeds[0].name);
+    Assert.areEqual('Breed 250', breeds[249].name);
+    Assert.areEqual(new List<Integer>{ 1, 2, 3 }, mock.requestedPages);
+    Assert.areEqual(new List<Integer>{ 100, 100, 100 }, mock.requestedSizes);
+  }
+
+  /**
+   * @description Scenario: an API that always names a next page would loop for ever, so the search stops with a
+   * readable message once it reaches the limit of callouts.
+   */
+  @IsTest
+  static void getAllBreedsStopsWhenThePagingNeverEnds() {
+    Test.setMock(
+      HttpCalloutMock.class,
+      new DogBreedTestSupport.DogApiMock(200, '{"data":[],"meta":{"pagination":{"current":1,"next":1,"last":2}}}')
+    );
+    String message;
+
+    try {
+      DogApiClient.getAllBreeds();
+    } catch (AuraHandledException error) {
+      message = error.getMessage();
+    }
+
+    Assert.areEqual('The Dog API list is too long to search. Please browse the pages instead.', message);
+  }
+
+  /**
+   * @description Scenario: a failure of the API while the whole list is read reaches the user as the usual readable
+   * message.
+   */
+  @IsTest
+  static void getAllBreedsFailsWhenTheApiFails() {
+    Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.DogApiMock(500, '{}'));
+    String message;
+
+    try {
+      DogApiClient.getAllBreeds();
+    } catch (AuraHandledException error) {
+      message = error.getMessage();
+    }
+
+    Assert.areEqual('The Dog API answered with status 500. Please try again later.', message);
+  }
 }

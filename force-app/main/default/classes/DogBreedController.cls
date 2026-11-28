@@ -5,44 +5,67 @@
  */
 public with sharing class DogBreedController {
   /**
-   * @description One table row as the component sees it. It is public so the component can receive it.
+   * @description One table row as the component sees it. It is public so the component can receive it. The
+   * component also sends rows back (to create records), and Salesforce only fills the fields of a class it receives
+   * when each one has @AuraEnabled and a getter and setter; without them the rows arrive empty.
    */
   public class BreedRow {
-    // The API's UUID for this breed; the key that matches a row to its record in the org
+    /**
+     * @description The API's UUID for this breed; the key that matches a row to its record in the org
+     */
     @AuraEnabled
-    public String externalId;
+    public String externalId { get; set; }
 
-    // The breed name; saved in the object's standard Name field
+    /**
+     * @description The breed name; saved in the object's standard Name field
+     */
     @AuraEnabled
-    public String name;
+    public String name { get; set; }
 
-    // Free-text description
+    /**
+     * @description Free-text description
+     */
     @AuraEnabled
-    public String description;
+    public String description { get; set; }
 
-    // Midpoint of the API's life range, in whole years
+    /**
+     * @description Midpoint of the API's life range, in whole years
+     */
     @AuraEnabled
-    public Decimal averageLifespan;
+    public Decimal averageLifespan { get; set; }
 
-    // Midpoint of the male weight range, in kg
+    /**
+     * @description Midpoint of the male weight range, in kg
+     */
     @AuraEnabled
-    public Decimal maleAverageWeight;
+    public Decimal maleAverageWeight { get; set; }
 
-    // Midpoint of the female weight range, in kg
+    /**
+     * @description Midpoint of the female weight range, in kg
+     */
     @AuraEnabled
-    public Decimal femaleAverageWeight;
+    public Decimal femaleAverageWeight { get; set; }
 
-    // true if the API says the breed is hypoallergenic
+    /**
+     * @description true if the API says the breed is hypoallergenic. The analyzer reads the Boolean setter as a Boolean
+     * method parameter, but Aura cannot fill the field without the setter, so that rule is switched off for this one
+     * property.
+     */
+    @SuppressWarnings('PMD.AvoidBooleanMethodParameters')
     @AuraEnabled
-    public Boolean hypoallergenic;
+    public Boolean hypoallergenic { get; set; }
 
-    // Country the breed comes from (origin.country in the API)
+    /**
+     * @description Country the breed comes from (origin.country in the API)
+     */
     @AuraEnabled
-    public String originCountry;
+    public String originCountry { get; set; }
 
-    // Salesforce record id when the breed already exists in the org, otherwise null
+    /**
+     * @description Salesforce record id when the breed already exists in the org, otherwise null
+     */
     @AuraEnabled
-    public Id recordId;
+    public Id recordId { get; set; }
   }
 
   /**
@@ -88,16 +111,17 @@ public with sharing class DogBreedController {
   }
 
   /**
-   * @description Fetches one page of breeds from the Dog API, sorted by breed name, and marks which of them already
-   * exist in the org.
+   * @description Fetches one page of breeds from the Dog API, sorted by breed name and filtered by the search if there
+   * is one, and marks which of them already exist in the org.
    * @param pageNumber The page to load; a missing or non-positive value loads page 1.
    * @param sortDirection "asc" to list the breeds from A to Z or "desc" from Z to A; a missing value means A to Z.
+   * @param searchTerm The words to look for in all the breeds; a missing or blank value means no search.
    * @return The page of breeds with its paging information.
    */
   @AuraEnabled
-  public static BreedPage getBreedPage(Integer pageNumber, String sortDirection) {
-    // The loader gets the page in the right order, whatever that takes
-    BreedPage page = DogBreedPageLoader.load(pageNumber, sortDirection);
+  public static BreedPage getBreedPage(Integer pageNumber, String sortDirection, String searchTerm) {
+    // The loader gets the page in the right order and with the right breeds, whatever that takes
+    BreedPage page = DogBreedPageLoader.load(pageNumber, sortDirection, searchTerm);
 
     // Fill the record id of the breeds that already exist in the org
     DogBreedRepository.markExistingBreeds(page);
