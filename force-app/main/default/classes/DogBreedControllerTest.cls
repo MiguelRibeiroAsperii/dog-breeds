@@ -82,6 +82,65 @@ private class DogBreedControllerTest {
   }
 
   /**
+   * @description A fake Dog API that serves a generated list of breeds page by page, like the real API: breed number
+   * n is called "Breed 0nn" and has the id "id-n", so the list is already in A to Z order. It remembers which pages
+   * were asked for, so tests can check how many callouts a page costs.
+   */
+  private class PagedDogApiMock implements HttpCalloutMock {
+    private Integer total;
+    // The API page numbers that were asked for, in the order of the requests
+    public List<Integer> requestedPages = new List<Integer>();
+
+    /**
+     * @description Constructor: the number of breeds the fake API has in total
+     * @param total How many breeds the fake list holds
+     */
+    public PagedDogApiMock(Integer total) {
+      this.total = total;
+    }
+
+    /**
+     * @description The callout mock interface: builds the page that was asked for, with its paging block
+     * @param request The request the code under test sent
+     * @return The fake response holding the requested page
+     */
+    public HttpResponse respond(HttpRequest request) {
+      // The page number sits between "page[number]=" and the next "&" of the endpoint
+      Integer page = Integer.valueOf(request.getEndpoint().substringBetween('page[number]=', '&'));
+      requestedPages.add(page);
+
+      // Ten breeds per page, as the code asks for; the last page may hold fewer
+      List<Object> items = new List<Object>();
+      for (Integer position = (page - 1) * 10 + 1; position <= Math.min(page * 10, total); position++) {
+        items.add(
+          new Map<String, Object>{
+            'id' => 'id-' + position,
+            'attributes' => new Map<String, Object>{ 'name' => 'Breed ' + String.valueOf(position).leftPad(3, '0') }
+          }
+        );
+      }
+
+      // Like the real API, "next" and "last" are left out on the last page
+      Integer lastPage = Math.ceil(total / 10.0).intValue();
+      Map<String, Object> pagination = new Map<String, Object>{ 'current' => page, 'records' => total };
+      if (page < lastPage) {
+        pagination.put('next', page + 1);
+        pagination.put('last', lastPage);
+      }
+
+      HttpResponse response = new HttpResponse();
+      response.setStatusCode(200);
+      response.setHeader('Content-Type', 'application/json');
+      response.setBody(
+        JSON.serialize(
+          new Map<String, Object>{ 'data' => items, 'meta' => new Map<String, Object>{ 'pagination' => pagination } }
+        )
+      );
+      return response;
+    }
+  }
+
+  /**
    * @description Runs once before the tests. It creates the user who has the Dog Breed permission set and one
    * existing breed, so tests that read the database or call getBreedPage do not depend on who runs them. Salesforce
    * still counts this data as uncommitted work, so tests that call out wrap the call in startTest and stopTest.
@@ -160,13 +219,14 @@ private class DogBreedControllerTest {
   /**
    * @description Calls getBreedPage and returns the error message it throws; fails the test if nothing is thrown.
    * The callout runs inside startTest and stopTest because the setup method's data would otherwise block it.
+   * @param descending true to ask for the list from Z to A, false for A to Z
    * @return The message of the exception that getBreedPage threw
    */
-  private static String errorMessageFromGetBreedPage() {
+  private static String errorMessageFromGetBreedPage(Boolean descending) {
     String message;
     Test.startTest();
     try {
-      DogBreedController.getBreedPage(1);
+      DogBreedController.getBreedPage(1, descending);
     } catch (AuraHandledException error) {
       message = error.getMessage();
     }
@@ -347,7 +407,7 @@ private class DogBreedControllerTest {
     System.runAs(manager()) {
       // The callout runs inside startTest and stopTest so the setup data does not block it
       Test.startTest();
-      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1);
+      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, false);
       Test.stopTest();
 
       Assert.areEqual(3, page.breeds.size());
@@ -367,7 +427,7 @@ private class DogBreedControllerTest {
 
     System.runAs(manager()) {
       Test.startTest();
-      DogBreedController.getBreedPage(3);
+      DogBreedController.getBreedPage(3, false);
       Test.stopTest();
 
       Assert.areEqual('callout:Dog_API/breeds?page[number]=3&page[size]=10', mock.lastRequest.getEndpoint());
@@ -388,7 +448,7 @@ private class DogBreedControllerTest {
       Test.startTest();
       // Missing, zero and negative page numbers all ask for page 1
       for (Integer badInput : new List<Integer>{ null, 0, -5 }) {
-        DogBreedController.getBreedPage(badInput);
+        DogBreedController.getBreedPage(badInput, false);
         Assert.areEqual(
           'callout:Dog_API/breeds?page[number]=1&page[size]=10',
           mock.lastRequest.getEndpoint(),
@@ -410,12 +470,183 @@ private class DogBreedControllerTest {
 
     System.runAs(manager()) {
       Test.startTest();
-      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1);
+      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, false);
       Test.stopTest();
 
       Assert.areEqual(existing.Id, page.breeds[0].recordId, 'An existing breed carries its record id');
       Assert.isNull(page.breeds[1].recordId, 'A breed that is not in the org has no record id');
       Assert.isNull(page.breeds[2].recordId, 'A breed that is not in the org has no record id');
+    }
+  }
+
+  /**
+   * @description Scenario: the list read from Z to A starts with the end of the A to Z list, reversed. With 25 breeds,
+   * page 1 holds breeds 25 down to 16. They sit on API pages 2 and 3, so three callouts are made: page 1 to learn the
+   * total, then pages 2 and 3.
+   */
+  @IsTest
+  static void getBreedPageDescendingStartsFromTheEndOfTheList() {
+    PagedDogApiMock mock = new PagedDogApiMock(25);
+    Test.setMock(HttpCalloutMock.class, mock);
+
+    System.runAs(manager()) {
+      Test.startTest();
+      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, true);
+      Test.stopTest();
+
+      Assert.areEqual(10, page.breeds.size());
+      Assert.areEqual('Breed 025', page.breeds[0].name);
+      Assert.areEqual('Breed 016', page.breeds[9].name);
+      Assert.areEqual(1, page.currentPage);
+      Assert.areEqual(2, page.nextPage);
+      Assert.areEqual(3, page.lastPage);
+      Assert.areEqual(25, page.totalRecords);
+      Assert.areEqual(new List<Integer>{ 1, 2, 3 }, mock.requestedPages);
+    }
+  }
+
+  /**
+   * @description Scenario: a page in the middle of the Z to A list. Page 2 of 25 breeds holds breeds 15 down to 6,
+   * which sit on API pages 1 and 2, and page 1 is reused, so only two callouts are made.
+   */
+  @IsTest
+  static void getBreedPageDescendingBuildsAPageInTheMiddle() {
+    PagedDogApiMock mock = new PagedDogApiMock(25);
+    Test.setMock(HttpCalloutMock.class, mock);
+
+    System.runAs(manager()) {
+      Test.startTest();
+      DogBreedController.BreedPage page = DogBreedController.getBreedPage(2, true);
+      Test.stopTest();
+
+      Assert.areEqual(10, page.breeds.size());
+      Assert.areEqual('Breed 015', page.breeds[0].name);
+      Assert.areEqual('Breed 006', page.breeds[9].name);
+      Assert.areEqual(3, page.nextPage);
+      Assert.areEqual(new List<Integer>{ 1, 2 }, mock.requestedPages);
+    }
+  }
+
+  /**
+   * @description Scenario: the last page of the Z to A list holds the first breeds of the A to Z list, reversed, and
+   * is shorter than the others. Page 3 of 25 breeds holds breeds 5 down to 1, all on API page 1, so one callout is
+   * enough and there is no next page.
+   */
+  @IsTest
+  static void getBreedPageDescendingEndsWithTheStartOfTheList() {
+    PagedDogApiMock mock = new PagedDogApiMock(25);
+    Test.setMock(HttpCalloutMock.class, mock);
+
+    System.runAs(manager()) {
+      Test.startTest();
+      DogBreedController.BreedPage page = DogBreedController.getBreedPage(3, true);
+      Test.stopTest();
+
+      Assert.areEqual(5, page.breeds.size());
+      Assert.areEqual('Breed 005', page.breeds[0].name);
+      Assert.areEqual('Breed 001', page.breeds[4].name);
+      Assert.isNull(page.nextPage, 'The last page has no next page');
+      Assert.areEqual(new List<Integer>{ 1 }, mock.requestedPages);
+    }
+  }
+
+  /**
+   * @description Scenario: the number of breeds fills whole pages (20 breeds, 10 per page). Page 1 of the Z to A list
+   * holds breeds 20 down to 11, which are exactly API page 2, so no breed is lost or repeated at the boundary.
+   */
+  @IsTest
+  static void getBreedPageDescendingHandlesAListThatFillsWholePages() {
+    PagedDogApiMock mock = new PagedDogApiMock(20);
+    Test.setMock(HttpCalloutMock.class, mock);
+
+    System.runAs(manager()) {
+      Test.startTest();
+      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, true);
+      Test.stopTest();
+
+      Assert.areEqual(10, page.breeds.size());
+      Assert.areEqual('Breed 020', page.breeds[0].name);
+      Assert.areEqual('Breed 011', page.breeds[9].name);
+      Assert.areEqual(2, page.lastPage);
+      Assert.areEqual(new List<Integer>{ 1, 2 }, mock.requestedPages);
+    }
+  }
+
+  /**
+   * @description Scenario: a page past the end of the Z to A list is empty and costs no extra callout; it still
+   * reports how many pages there are.
+   */
+  @IsTest
+  static void getBreedPageDescendingBeyondTheEndIsEmpty() {
+    PagedDogApiMock mock = new PagedDogApiMock(25);
+    Test.setMock(HttpCalloutMock.class, mock);
+
+    System.runAs(manager()) {
+      Test.startTest();
+      DogBreedController.BreedPage page = DogBreedController.getBreedPage(4, true);
+      Test.stopTest();
+
+      Assert.isTrue(page.breeds.isEmpty(), 'There is nothing beyond the last page');
+      Assert.areEqual(3, page.lastPage);
+      Assert.isNull(page.nextPage);
+      Assert.areEqual(new List<Integer>{ 1 }, mock.requestedPages);
+    }
+  }
+
+  /**
+   * @description Scenario: the rows of a Z to A page get their record id like the rows of any other page. Breed 25
+   * exists in the org, so the first row of page 1 carries its record id and the next row has none.
+   */
+  @IsTest
+  static void getBreedPageDescendingMarksBreedsThatAlreadyExist() {
+    Test.setMock(HttpCalloutMock.class, new PagedDogApiMock(25));
+
+    System.runAs(manager()) {
+      Dog_Breed__c existing = new Dog_Breed__c(Name = 'Breed 025', External_Id__c = 'id-25');
+      insert existing;
+
+      Test.startTest();
+      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, true);
+      Test.stopTest();
+
+      Assert.areEqual(existing.Id, page.breeds[0].recordId, 'An existing breed carries its record id');
+      Assert.isNull(page.breeds[1].recordId, 'A breed that is not in the org has no record id');
+    }
+  }
+
+  /**
+   * @description Scenario: the API gives no paging block, so the total is unknown and the list cannot be cut from the
+   * end. The user gets a readable message instead of a wrong page.
+   */
+  @IsTest
+  static void getBreedPageDescendingFailsWhenTheTotalIsUnknown() {
+    Test.setMock(HttpCalloutMock.class, new DogApiMock(200, '{"data":[]}'));
+
+    Assert.areEqual(
+      'The Dog API did not say how many breeds it has, so the list cannot be sorted Z to A.',
+      errorMessageFromGetBreedPage(true)
+    );
+  }
+
+  /**
+   * @description Scenario: a missing direction counts as A to Z, which is the order of the API, so page 2 is simply
+   * API page 2 and one callout is made. An explicit false behaves the same way.
+   */
+  @IsTest
+  static void getBreedPageWithoutADirectionIsAscending() {
+    System.runAs(manager()) {
+      Test.startTest();
+      // Missing and false both mean A to Z
+      for (Boolean direction : new List<Boolean>{ null, false }) {
+        PagedDogApiMock mock = new PagedDogApiMock(25);
+        Test.setMock(HttpCalloutMock.class, mock);
+
+        DogBreedController.BreedPage page = DogBreedController.getBreedPage(2, direction);
+
+        Assert.areEqual('Breed 011', page.breeds[0].name, 'Direction ' + direction + ' should list from A to Z');
+        Assert.areEqual(new List<Integer>{ 2 }, mock.requestedPages);
+      }
+      Test.stopTest();
     }
   }
 
@@ -427,7 +658,10 @@ private class DogBreedControllerTest {
   static void getBreedPageFailsOnAnErrorStatus() {
     Test.setMock(HttpCalloutMock.class, new DogApiMock(500, '{}'));
 
-    Assert.areEqual('The Dog API answered with status 500. Please try again later.', errorMessageFromGetBreedPage());
+    Assert.areEqual(
+      'The Dog API answered with status 500. Please try again later.',
+      errorMessageFromGetBreedPage(false)
+    );
   }
 
   /**
@@ -438,7 +672,7 @@ private class DogBreedControllerTest {
   static void getBreedPageFailsOnUnreadableJson() {
     Test.setMock(HttpCalloutMock.class, new DogApiMock(200, 'this is not json'));
 
-    Assert.areEqual('The Dog API sent a response we could not read.', errorMessageFromGetBreedPage());
+    Assert.areEqual('The Dog API sent a response we could not read.', errorMessageFromGetBreedPage(false));
   }
 
   /**
@@ -449,7 +683,7 @@ private class DogBreedControllerTest {
   static void getBreedPageFailsWhenTheApiIsUnreachable() {
     Test.setMock(HttpCalloutMock.class, new DogApiMock(0, null).unreachable());
 
-    Assert.areEqual('Could not reach the Dog API. Please try again.', errorMessageFromGetBreedPage());
+    Assert.areEqual('Could not reach the Dog API. Please try again.', errorMessageFromGetBreedPage(false));
   }
 
   /**
@@ -463,7 +697,7 @@ private class DogBreedControllerTest {
     String message;
 
     System.runAs(outsider) {
-      message = errorMessageFromGetBreedPage();
+      message = errorMessageFromGetBreedPage(false);
     }
 
     Assert.areEqual('You do not have permission to read Dog Breed records.', message);

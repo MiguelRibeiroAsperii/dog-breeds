@@ -165,28 +165,20 @@ public with sharing class DogBreedController {
   }
 
   /**
-   * @description Fetches one page of breeds from the Dog API and marks which of them already exist in the org.
-   * Errors are logged at ERROR level so support can see the technical cause behind the friendly message.
+   * @description Fetches one page of breeds from the Dog API, sorted by breed name, and marks which of them already
+   * exist in the org. The API sends the breeds from A to Z, so ascending is its own order; descending is cut from the
+   * end of that list and reversed, which needs at most three callouts instead of reading every page.
    * @param pageNumber The page to load; a missing or non-positive value loads page 1.
+   * @param descending true to list the breeds from Z to A; false or missing lists them from A to Z.
    * @return The page of breeds with its paging information.
    */
   @AuraEnabled
-  @SuppressWarnings('PMD.AvoidDebugStatements')
-  public static BreedPage getBreedPage(Integer pageNumber) {
+  public static BreedPage getBreedPage(Integer pageNumber, Boolean descending) {
     // Page numbers start at 1; anything missing or lower falls back to the first page
     Integer requestedPage = (pageNumber == null || pageNumber < 1) ? 1 : pageNumber;
 
-    // Ask the API for the page
-    String body = fetchPageBody(requestedPage);
-
-    // Convert the JSON; a body we cannot read is reported instead of crashing
-    BreedPage page;
-    try {
-      page = parse(body);
-    } catch (JSONException error) {
-      System.debug(LoggingLevel.ERROR, 'Dog API response could not be parsed: ' + error.getMessage());
-      throw buildException('The Dog API sent a response we could not read.');
-    }
+    // A to Z is the order of the API itself; Z to A is built from the end of that list
+    BreedPage page = descending == true ? loadDescendingPage(requestedPage) : loadApiPage(requestedPage);
 
     // Fill the record id of the breeds that already exist in the org
     markExistingBreeds(page);
@@ -300,6 +292,78 @@ public with sharing class DogBreedController {
       }
     }
     return result;
+  }
+
+  // Reads one page from the Dog API and converts it into rows; a body we cannot read is reported instead of crashing.
+  // Errors are logged at ERROR level so support can see the technical cause behind the friendly message
+  @SuppressWarnings('PMD.AvoidDebugStatements')
+  private static BreedPage loadApiPage(Integer apiPage) {
+    // Ask the API for the page
+    String body = fetchPageBody(apiPage);
+
+    // Convert the JSON
+    try {
+      return parse(body);
+    } catch (JSONException error) {
+      System.debug(LoggingLevel.ERROR, 'Dog API response could not be parsed: ' + error.getMessage());
+      throw buildException('The Dog API sent a response we could not read.');
+    }
+  }
+
+  // Builds one page of the list read from Z to A. The API only sends the list from A to Z, so the page is cut out of
+  // the end of that list and reversed. The breeds we want sit on at most two API pages, so three callouts are enough:
+  // one to learn how many breeds there are, and the pages that hold the wanted breeds.
+  private static BreedPage loadDescendingPage(Integer pageNumber) {
+    // The first API page is read to learn the total; it is reused below if it also holds wanted breeds
+    BreedPage firstApiPage = loadApiPage(1);
+    Integer total = firstApiPage.totalRecords;
+    if (total == null) {
+      throw buildException('The Dog API did not say how many breeds it has, so the list cannot be sorted Z to A.');
+    }
+
+    // The page we build carries the same paging numbers as an API page, worked out here
+    BreedPage page = new BreedPage();
+    page.currentPage = pageNumber;
+    page.totalRecords = total;
+    page.lastPage = divide(total, PAGE_SIZE, RoundingMode.CEILING);
+    page.nextPage = pageNumber < page.lastPage ? pageNumber + 1 : null;
+
+    // Positions in the A to Z list are counted from 0. Page 1 of the Z to A list holds the last PAGE_SIZE positions,
+    // page 2 the PAGE_SIZE before them, and so on: this page covers startPosition up to, but not including, endPosition
+    Integer endPosition = total - (pageNumber - 1) * PAGE_SIZE;
+    // A page beyond the beginning of the list has nothing to show
+    if (endPosition <= 0) {
+      return page;
+    }
+    Integer startPosition = Math.max(0, endPosition - PAGE_SIZE);
+
+    // The API pages (numbered from 1) that hold those positions
+    Integer firstApiPageNumber = divide(startPosition, PAGE_SIZE, RoundingMode.FLOOR) + 1;
+    Integer lastApiPageNumber = divide(endPosition - 1, PAGE_SIZE, RoundingMode.FLOOR) + 1;
+
+    // Read those pages in order, joining their rows into one A to Z list; page 1 is already in hand
+    List<BreedRow> joinedRows = new List<BreedRow>();
+    for (Integer apiPage = firstApiPageNumber; apiPage <= lastApiPageNumber; apiPage++) {
+      BreedPage source = apiPage == 1 ? firstApiPage : loadApiPage(apiPage);
+      joinedRows.addAll(source.breeds);
+    }
+
+    // The joined list starts at the first position of the first page we read, so the wanted rows start at "offset"
+    Integer offset = startPosition - (firstApiPageNumber - 1) * PAGE_SIZE;
+    // Never read past the rows we really received, in case the API list changed between the calls
+    Integer stop = Math.min(offset + (endPosition - startPosition), joinedRows.size());
+
+    // Walking the wanted rows from the last to the first is what reverses them
+    for (Integer i = stop - 1; i >= offset; i--) {
+      page.breeds.add(joinedRows[i]);
+    }
+    return page;
+  }
+
+  // Divides two whole numbers and rounds the result as asked; Apex has no integer division, so Decimal does the work
+  private static Integer divide(Integer dividend, Integer divisor, RoundingMode mode) {
+    Decimal quotient = dividend;
+    return quotient.divide(divisor, 0, mode).intValue();
   }
 
   // Calls the Dog API for one page and returns the raw JSON text; any failure becomes a readable error.
