@@ -23,8 +23,8 @@ public with sharing class DogBreedPageLoader {
    * three callouts instead of reading every page. With a search, the whole list is read and filtered first.
    * @param pageNumber The page to load; a missing or non-positive value loads page 1.
    * @param sortDirection "asc" for A to Z or "desc" for Z to A; a missing or empty value means A to Z.
-   * @param searchTerm The words to look for in the name, description and origin of the breeds; a missing or blank
-   * value means no search. Every word has to be found, and capitals do not matter.
+   * @param searchTerm The words to look for in the breed names; a missing or blank value means no search. Every word
+   * has to be found in the name, and capitals do not matter.
    * @return The page of breeds with its paging information.
    */
   public static DogBreedController.BreedPage load(Integer pageNumber, String sortDirection, String searchTerm) {
@@ -100,13 +100,13 @@ public with sharing class DogBreedPageLoader {
     return page;
   }
 
-  // True when every word is found in the name, the description or the origin of the breed. A missing value counts as
-  // empty text, so it can never match by accident (joining a null directly would write the word "null").
+  // True when every word is found in the name of the breed; the assignment asks for a search by breed name, so no other
+  // column is looked at. A missing name counts as empty text, so it can never match by accident (a null written
+  // into a text would become the word "null").
   private static Boolean matchesAllWords(DogBreedController.BreedRow breed, List<String> words) {
-    List<String> parts = new List<String>{ breed.name ?? '', breed.description ?? '', breed.originCountry ?? '' };
-    String text = String.join(parts, ' ').toLowerCase();
+    String name = (breed.name ?? '').toLowerCase();
     for (String word : words) {
-      if (!text.contains(word)) {
+      if (!name.contains(word)) {
         return false;
       }
     }

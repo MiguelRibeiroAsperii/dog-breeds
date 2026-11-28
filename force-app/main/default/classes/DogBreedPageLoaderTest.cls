@@ -292,22 +292,23 @@ private class DogBreedPageLoaderTest {
   }
 
   /**
-   * @description Scenario: the search also looks at the description and the origin, and a breed without a
-   * description or origin is never found by the word "null".
+   * @description Scenario: the search looks only at the breed name. A word that appears only in the description or in
+   * the origin finds nothing, and a breed without a name is never found by the word "null".
    */
   @IsTest
-  static void loadSearchLooksAtDescriptionAndOrigin() {
+  static void loadSearchLooksOnlyAtTheName() {
     String body =
       '{"data":[' +
       '{"id":"a","attributes":{"name":"Akita","description":"Loyal guard dog","origin":{"country":"Japan"}}},' +
       '{"id":"b","attributes":{"name":"Beagle","description":"Merry hound","origin":{"country":"England"}}},' +
-      '{"id":"c","attributes":{"name":"Corgi"}}' +
+      '{"id":"c","attributes":{"description":"A breed whose name is missing"}}' +
       '],"meta":{"pagination":{"current":1,"records":3}}}';
     Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.DogApiMock(200, body));
 
-    Assert.areEqual('Akita', DogBreedPageLoader.load(1, 'asc', 'JAPAN').breeds[0].name, 'Found by origin');
-    Assert.areEqual('Beagle', DogBreedPageLoader.load(1, 'asc', 'hound').breeds[0].name, 'Found by description');
-    Assert.isTrue(DogBreedPageLoader.load(1, 'asc', 'null').breeds.isEmpty(), 'A missing value is not the word null');
+    Assert.areEqual('Akita', DogBreedPageLoader.load(1, 'asc', 'AKITA').breeds[0].name, 'Found by name');
+    Assert.isTrue(DogBreedPageLoader.load(1, 'asc', 'japan').breeds.isEmpty(), 'The origin is not searched');
+    Assert.isTrue(DogBreedPageLoader.load(1, 'asc', 'hound').breeds.isEmpty(), 'The description is not searched');
+    Assert.isTrue(DogBreedPageLoader.load(1, 'asc', 'null').breeds.isEmpty(), 'A missing name is not the word null');
   }
 
   /**

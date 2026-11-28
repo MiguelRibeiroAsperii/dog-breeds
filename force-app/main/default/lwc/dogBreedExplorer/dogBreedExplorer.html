@@ -24,7 +24,7 @@
       </div>
 
       <!-- The search box, shown once there are rows to search. Pressing Enter (the "commit" event) searches all the
-           breeds of the Dog API by name, description and origin, and the table shows the matches. The clear button
+           breeds of the Dog API by breed name, and the table shows the matches. The clear button
            ends the search. No value is bound to it, so what the user types is never rewritten while typing -->
       <lightning-input
         lwc:if={showSearch}
@@ -32,7 +32,7 @@
         type="search"
         label="Search all breeds"
         variant="label-hidden"
-        placeholder="Search all breeds by name, description or origin, then press Enter"
+        placeholder="Search all breeds by name, then press Enter"
         oncommit={handleSearchCommit}
         onchange={handleSearchChange}
       ></lightning-input>

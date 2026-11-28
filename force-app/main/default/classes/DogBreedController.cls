@@ -115,7 +115,7 @@ public with sharing class DogBreedController {
    * is one, and marks which of them already exist in the org.
    * @param pageNumber The page to load; a missing or non-positive value loads page 1.
    * @param sortDirection "asc" to list the breeds from A to Z or "desc" from Z to A; a missing value means A to Z.
-   * @param searchTerm The words to look for in all the breeds; a missing or blank value means no search.
+   * @param searchTerm The words to look for in the names of all the breeds; a missing or blank value means no search.
    * @return The page of breeds with its paging information.
    */
   @AuraEnabled

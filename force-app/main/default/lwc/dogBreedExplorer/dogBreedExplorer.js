@@ -133,8 +133,8 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
   sortedBy = "name";
   // The sort direction: "asc" (A to Z) or "desc" (Z to A). Apex sorts the whole list, not just this page.
   sortDirection = "asc";
-  // The search text that is applied, without the spaces around it; empty means no search. Apex looks for it in all
-  // the breeds, not only in this page, and the table shows the matches page by page.
+  // The search text that is applied, without the spaces around it; empty means no search. Apex looks for it in the
+  // names of all the breeds, not only of this page, and the table shows the matches page by page.
   searchTerm = "";
   // The ids (externalId) of the rows the user ticked in the table. Only rows of the current page can be ticked: the
   // selection is emptied whenever a page is loaded, so it never refers to rows that are no longer on screen.
