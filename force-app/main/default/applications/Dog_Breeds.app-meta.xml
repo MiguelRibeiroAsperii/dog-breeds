@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomApplication xmlns="http://soap.sforce.com/2006/04/metadata">
+    <brand>
+        <headerColor>#7A4B2A</headerColor>
+        <logo>dog_breeds_app_icon</logo>
+        <logoVersion>1</logoVersion>
+        <shouldOverrideOrgTheme>false</shouldOverrideOrgTheme>
+    </brand>
+    <description
+  >Browse the dog breeds published by the Dog API and create, open or delete the matching Dog Breed records in this org.</description>
+    <formFactors>Small</formFactors>
+    <formFactors>Large</formFactors>
+    <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
+    <isNavPersonalizationDisabled>true</isNavPersonalizationDisabled>
+    <isNavTabPersistenceDisabled>false</isNavTabPersistenceDisabled>
+    <isOmniPinnedViewEnabled>false</isOmniPinnedViewEnabled>
+    <label>Dog Breeds</label>
+    <navType>Standard</navType>
+    <tabs>Breed_Explorer</tabs>
+    <tabs>Dog_Breed__c</tabs>
+    <uiType>Lightning</uiType>
+</CustomApplication>

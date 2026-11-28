@@ -1,57 +1,114 @@
-# Salesforce DX Project
+# Dog Breeds
 
-Salesforce DX is a development approach that brings source-driven development, team collaboration, and continuous integration to the Salesforce Platform. Instead of working directly in an org through a web browser, you work with metadata as source files in a local DX project, track changes in version control, and deploy through automated processes.
+A Salesforce app that lists the dog breeds published by the [Dog API](https://dogapi.dog/) and lets the user create,
+open and delete the matching **Dog Breed** records in the org. It is made of an Apex REST callout and a set of Lightning
+Web Components, and it was built as a take-home assignment.
 
-This project template gets you started with the tools and structure you need to build Salesforce applications using source control, scratch orgs, and the Salesforce CLI.
+## What it does
 
-## Prerequisites
+The **Dog Breeds** app has a **Breed Explorer** tab that shows one page of ten breeds at a time (283 in total).
 
-Before you start, make sure you have:
+| Requirement                                                   | How it works                                                                                                                                                                                       |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Custom object for the breeds                                  | `Dog_Breed__c` with Breed Name, Description, Average Lifespan, Male and Female Average Weight, Hypoallergenic and Origin, plus a unique `External_Id__c` that holds the Dog API id                 |
+| Table filled from the Dog API                                 | Apex calls the API through a Named Credential; the table shows name, description, lifespan, weights, hypoallergenic and origin                                                                     |
+| Footer in its own component, Previous and Next                | `dogBreedPagination`; Previous is disabled on the first page and Next on the last; the table always opens on page 1. A page number field lets the user jump to any page (an addition to the brief) |
+| "In org" column                                               | A tick when a record with the same `External_Id__c` exists                                                                                                                                         |
+| Sorting by Breed Name                                         | Click the column header. It sorts **all 283 breeds**, not only the visible page, and the footer keeps the chosen order                                                                             |
+| Row actions                                                   | A breed in the org offers **Navigate to record** and **Delete record**; a breed not in the org offers **Create record**, using the data of the row                                                 |
+| Refresh, spinner, toasts                                      | The table reloads after every action. A spinner covers loading and actions. Toasts report success, partial success and failure                                                                     |
+| Bonus 1: create or delete several breeds at once, with counts | Tick rows, then use **Create selected (n)** or **Delete selected (n)**. Deleting asks for confirmation. The toast says how many worked and why the others did not                                  |
+| Bonus 2: search                                               | The search box looks for the typed words in the breed name across **all** breeds. Press Enter to search; the clear button ends the search. Sorting and paging work on the matches                  |
 
-- **Salesforce CLI** - Download from [developer.salesforce.com/tools/salesforcecli](https://developer.salesforce.com/tools/salesforcecli). See [Install Salesforce CLI](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_install_cli.htm) for details.
-- **VS Code with Salesforce Extension Pack** - See [Installation Instructions](https://developer.salesforce.com/docs/platform/sfvscode-extensions/guide/install.html) for details. Includes the Agentforce Vibes extension.
-- **A development org** - Sign up for a free Developer Edition org [here](https://developer.salesforce.com/signup).
-- **Dev Hub enabled** (optional, required to create scratch orgs) - You can enable Dev Hub in your development org under Setup > Dev Hub. See [Provide Developers Access to Salesforce DX Tools](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_setup_dx_tools.htm).
+## How to run it
 
-## Project Structure
+You need the [Salesforce CLI](https://developer.salesforce.com/tools/salesforcecli) and an org (a Developer Edition org
+or a scratch org; `config/project-scratch-def.json` is included).
 
-Your DX project follows this structure:
+```bash
+# 1. Sign in to the org and give it an alias
+sf org login web --alias dogs
 
-- **`force-app/main/default/`** - Your metadata source files live in this default package directory. You can configure additional package directories in the `sfdx-project.json` file.
-- **`config/`** - Scratch org definitions and project settings
-- **`scripts/`** - Automation scripts for common tasks
-- **`sfdx-project.json`** - Project manifest that defines package directories, namespace, API version, and other project-level settings
+# 2. Deploy everything (object, Apex, components, app, tab, credentials, permission set)
+sf project deploy start --source-dir force-app --target-org dogs
 
-See [Salesforce DX Project Configuration](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_ws_config.htm).
+# 3. Give your user access (object, Apex, the Dog API connection, the app and the tab)
+sf org assign permset --name Dog_Breed_Manager --target-org dogs
 
-## Get Started
+# 4. Open the org, then pick the Dog Breeds app in the App Launcher
+sf org open --target-org dogs
+```
 
-Ready to start developing? The [Get Started with Salesforce DX](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_get_started_dx.htm) guide walks you through your first project, from creating a scratch org to creating a simple Apex class or LWC to deploying your code to a sandbox.
+The Dog API is public, so the connection needs no secret. The external credential `Dog_API` has no authentication and a
+named principal; the permission set `Dog_Breed_Manager` grants access to that principal, so step 3 is required for the
+page to load any data.
 
-## Common Salesforce CLI Commands
+### Run the tests
 
-Here are common CLI commands that you'll use the most:
+```bash
+sf apex run test --test-level RunLocalTests --code-coverage --result-format human --wait 10 --target-org dogs
+```
 
-- `sf org login web`: Authorize an org
-- `sf org open`: Open your org in a browser
-- `sf org create scratch`: Create a scratch org
-- `sf project deploy start`: Deploy metadata to your org
-- `sf project retrieve start`: Retrieve metadata from your org
-- `sf template generate <artifact>`: Scaffold new components, such as Apex classes and triggers, LWC components, Lightning apps, and more
-- `sf apex <command>`: Run Apex tests, run anonymous Apex blocks, and view logs
-- `sf data <command>`: Work with test data
-- `sf alias <command>`: Manage org aliases
-- `sf config <command>`: Configure CLI settings
+All the Apex tests pass with 100% coverage on every class. The callouts are never real: `HttpCalloutMock` fakes the Dog
+API, and two saved API answers in `force-app/main/default/staticresources` serve as fixtures.
 
-## Use Agentforce Vibes to Build Lightning Apps
+### Check the code quality
 
-Transform your ideas into custom Lightning apps that extend CRM workflows directly in Lightning Experience. Through natural conversations with Agentforce Vibes, implement custom objects and fields, complex business logic, and dynamic UI components. See [Build a Lightning App Using Agentforce Vibes](https://developer.salesforce.com/docs/platform/einstein-for-devs/guide/lexapp-overview.html).
+```bash
+npm install
+sf code-analyzer run --workspace force-app --target force-app --rule-selector recommended --view table
+```
 
-## Additional Resources
+The analyzer reports no violations. Prettier and ESLint run on every commit through Husky and lint-staged.
 
-- [Agentforce Vibes Developer Guide](https://developer.salesforce.com/docs/platform/einstein-for-devs/guide/einstein-overview.html)
-- [Salesforce CLI Installation Guide](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_intro.htm)
-- [Salesforce DX Developer Guide](https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/)
-- [Salesforce CLI Command Reference](https://developer.salesforce.com/docs/atlas.en-us.sfdx_cli_reference.meta/sfdx_cli_reference/)
-- [Salesforce CLI Plugin Development Guide](https://developer.salesforce.com/docs/platform/salesforce-cli-plugin/guide/conceptual-overview.html)
-- [Salesforce VS Code Extensions Documentation](https://developer.salesforce.com/tools/vscode/)
+## How it is built
+
+```
+Browser                                   Salesforce (Apex)                       Outside
+dogBreedExplorer ── getBreedPage ───────▶ DogBreedController ──▶ DogBreedPageLoader ──▶ DogApiClient ──▶ Dog API
+  ├─ dogBreedTable (the grid)                    │                                       (Named Credential)
+  ├─ dogBreedPagination (the footer)             └──▶ DogBreedRepository (records: read, create, delete)
+  └─ dogBreedUtils (toasts, error text)
+```
+
+**Components** (`force-app/main/default/lwc`)
+
+- `dogBreedExplorer`: the page. It holds the state (rows, page, sort, search, ticked rows), calls Apex and shows toasts.
+- `dogBreedTable`: extends `lightning-datatable` with a column type that wraps long descriptions cleanly.
+- `dogBreedPagination`: the footer. It knows nothing about the API; it shows the page it is given and reports the page
+  the user asked for.
+- `dogBreedUtils`: helpers shared by the components.
+
+**Apex** (`force-app/main/default/classes`), each class with a test class
+
+- `DogBreedController`: the only class the components call. It is a thin entry point that also defines the data classes
+  sent to the browser.
+- `DogApiClient`: the callout and the JSON parsing. Lifespan and weights are stored as the midpoint of the API's ranges.
+- `DogBreedPageLoader`: builds the page the table asks for: A to Z, Z to A, or the matches of a search.
+- `DogBreedRepository`: reads, creates and deletes `Dog_Breed__c` records, always with the user's own permissions.
+- `DogBreedErrors`: turns failures into messages the user can read.
+
+## Design decisions
+
+- **The Dog API cannot sort or search.** It sends its list from A to Z, ten per page. A to Z is simply the API page. Z to A
+  is cut from the end of the list and reversed, which costs at most three callouts. A search reads the whole list
+  (large pages, following the API's own "next" page, never more than 50 callouts), keeps the breeds whose name holds all
+  the typed words, and pages the result.
+- **Matching a breed to a record uses the API id, not the name.** Names can repeat or change; `External_Id__c` is unique.
+  This is also what keeps the "In org" column right after a create or a delete.
+- **Security is enforced in Apex.** Classes run `with sharing`, queries and DML use user mode, and the permission set is
+  the single place that grants access. A user without it gets a readable message, not a crash.
+- **Out-of-date answers are ignored.** Every request takes a number; an answer is used only if no newer request started,
+  so two quick clicks can never show the older page.
+- **Apex classes sent back from the browser need getters and setters** on every field, as well as `@AuraEnabled`. Without
+  them the rows arrive empty. The data classes in `DogBreedController` explain this.
+- **Bulk actions report each row.** `Database.insert` and `Database.delete` run with partial success, so one bad row does not
+  stop the others, and the result carries the counts and the reasons.
+
+## Known limits and next steps
+
+- Each page change inside a search repeats the full read of the list. Caching the list (for example in Platform Cache)
+  would remove those callouts; it was left out to keep the design simple.
+- The search matches the breed name only, as the brief asks. Searching the description or the origin would be a small
+  change in `DogBreedPageLoader`.
+- Only the Apex has automated tests; the components were tested by hand in the org.

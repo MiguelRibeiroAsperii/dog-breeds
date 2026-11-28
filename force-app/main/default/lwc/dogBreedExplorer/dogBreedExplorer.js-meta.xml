@@ -2,9 +2,10 @@
 <LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
   <apiVersion>68.0</apiVersion>
   <isExposed>true</isExposed>
-  <masterLabel>Dog Breeds Explorer</masterLabel>
+  <masterLabel>Breed Explorer</masterLabel>
   <description>Shows the breeds from the Dog API in a table and marks which ones already exist in the org.</description>
   <targets>
+    <target>lightning__Tab</target>
     <target>lightning__AppPage</target>
     <target>lightning__HomePage</target>
   </targets>
