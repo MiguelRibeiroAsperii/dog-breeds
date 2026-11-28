@@ -22,13 +22,17 @@
       </p>
 
       <!-- The table, our own extension of lightning-datatable (see dogBreedTable): key-field tells it which property
-           identifies a row, the checkbox column is not needed yet -->
+           identifies a row, the checkbox column is not needed yet. sorted-by and sorted-direction draw the arrow in
+           the header, and the sort event tells this component which header the user clicked -->
       <c-dog-breed-table
         key-field="externalId"
         data={rows}
         columns={columns}
         hide-checkbox-column
         wrap-text-max-lines="3"
+        sorted-by={sortedBy}
+        sorted-direction={sortDirection}
+        onsort={handleSort}
       ></c-dog-breed-table>
 
       <!-- Shown when a request finished without errors but returned no breeds -->

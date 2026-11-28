@@ -11,8 +11,9 @@ const CENTERED = { alignment: "center" };
 // The table columns. Every fieldName must match a property of the row objects built in loadPage().
 // The header menu is switched off on every column (see the map below): it only adds clutter to this table.
 const COLUMNS = [
-  // The name is the main identifier: fixed width, wraps if a name is long
-  { label: "Breed Name", fieldName: "name", type: "text", initialWidth: 160, wrapText: true },
+  // The name is the main identifier: fixed width, wraps if a name is long. It is the only sortable column: the
+  // assignment asks for sorting by Breed Name, which makes the header clickable.
+  { label: "Breed Name", fieldName: "name", type: "text", initialWidth: 160, wrapText: true, sortable: true },
   // No width: the description takes whatever space the other columns leave. It uses the custom type of dogBreedTable,
   // which wraps the text to 3 lines without splitting words with hyphens
   { label: "Description", fieldName: "description", type: "breedDescription", wrapText: true },
@@ -75,6 +76,11 @@ export default class DogBreedExplorer extends LightningElement {
   currentPage = 1;
   // The number of the last page, so the footer knows when to disable Next
   lastPage = 1;
+  // The column the table is sorted by. Breed Name is the only sortable column, and it is the order the Dog API already
+  // uses, so the arrow shows from the start without any extra work.
+  sortedBy = "name";
+  // The sort direction: "asc" (A to Z) or "desc" (Z to A). Apex sorts the whole list, not just this page.
+  sortDirection = "asc";
   // True while a request is running; drives the spinner
   isLoading = false;
   // The message shown when loading failed; undefined means no error
@@ -90,7 +96,8 @@ export default class DogBreedExplorer extends LightningElement {
     this.loadPage(1);
   }
 
-  // Loads one page from Apex and shows it
+  // Loads one page from Apex in the current sort direction and shows it.
+  // Resolves to false when this request failed, so the caller can undo what depended on it; true otherwise.
   async loadPage(pageNumber) {
     // Take a number for this request; any later request will have a higher one
     this.requestCounter += 1;
@@ -101,12 +108,13 @@ export default class DogBreedExplorer extends LightningElement {
     this.errorMessage = undefined;
 
     try {
-      // Wait for Apex to call the Dog API and check the org
-      const page = await getBreedPage({ pageNumber });
+      // Wait for Apex to call the Dog API and check the org. Apex builds the page in the chosen direction from the
+      // whole list, so Next and Previous keep the order the user picked.
+      const page = await getBreedPage({ pageNumber, descending: this.sortDirection === "desc" });
 
       // A newer request has started: this answer is out of date, so ignore it
       if (thisRequest !== this.requestCounter) {
-        return;
+        return true;
       }
 
       // Copy each breed and add the "In org" flag the table needs; recordId stays on the row for later actions
@@ -116,6 +124,7 @@ export default class DogBreedExplorer extends LightningElement {
       // If the API sent no paging block, fall back to the page we asked for.
       this.currentPage = page.currentPage ?? pageNumber;
       this.lastPage = page.lastPage ?? this.currentPage;
+      return true;
     } catch (error) {
       // Same check: only the latest request may show an error. The banner stays on the page and explains why the
       // table is empty; the toast makes sure the failure is noticed even if the user is looking elsewhere.
@@ -123,6 +132,8 @@ export default class DogBreedExplorer extends LightningElement {
         this.errorMessage = getErrorMessage(error);
         this.showToast("error", "Could not load the dog breeds", this.errorMessage);
       }
+      // A failure of an out-of-date request does not count: the newer request decides what happens next
+      return thisRequest !== this.requestCounter;
     } finally {
       // Hide the spinner, but only if this is still the latest request; an older one must not hide it early
       if (thisRequest === this.requestCounter) {
@@ -144,6 +155,23 @@ export default class DogBreedExplorer extends LightningElement {
   // True when a request finished without an error and there is nothing to show
   get hasNoRows() {
     return !this.isLoading && !this.errorMessage && !this.hasRows;
+  }
+
+  // The user clicked the Breed Name header: the event detail holds the column and the direction. The Dog API has no
+  // sort option, so Apex builds the requested order from the whole list, and the table starts again from page 1 of it.
+  async handleSort(event) {
+    console.log("handleSort fired", JSON.stringify(event.detail)); // TEMP
+    const previousColumn = this.sortedBy;
+    const previousDirection = this.sortDirection;
+    this.sortedBy = event.detail.fieldName;
+    this.sortDirection = event.detail.sortDirection;
+
+    const succeeded = await this.loadPage(1);
+    console.log("sort request finished, succeeded =", succeeded); // TEMP
+    if (!succeeded) {
+      this.sortedBy = previousColumn;
+      this.sortDirection = previousDirection;
+    }
   }
 
   // The footer asked for a page: the event detail holds its number
