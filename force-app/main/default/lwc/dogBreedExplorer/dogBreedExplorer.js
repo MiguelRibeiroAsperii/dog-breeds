@@ -1,10 +1,10 @@
 import { LightningElement } from "lwc";
-// Raises a toast: the message bar that appears at the top of the page and fades away
-import { ShowToastEvent } from "lightning/platformShowToastEvent";
 // Opens a record page; the mixin below gives the component the navigation method
 import { NavigationMixin } from "lightning/navigation";
 // A ready-made confirmation dialog (OK / Cancel), used before a record is deleted
 import LightningConfirm from "lightning/confirm";
+// Helpers shared with the other Dog Breeds components: readable error text and toasts
+import { getErrorMessage, showToast } from "c/dogBreedUtils";
 // The Apex method that returns one page of breeds with the org status of each; called with await, not @wire,
 // because the method is not cacheable
 import getBreedPage from "@salesforce/apex/DogBreedController.getBreedPage";
@@ -83,12 +83,6 @@ const COLUMNS = [
   { type: "action", fixedWidth: 60, typeAttributes: { rowActions: getRowActions, menuAlignment: "auto" } }
 ].map((column) => ({ ...column, hideDefaultActions: true }));
 
-// Turns whatever was thrown into text the user can read.
-// Errors raised by our Apex carry their message in error.body.message.
-function getErrorMessage(error) {
-  return error?.body?.message ?? error?.message ?? "Unexpected error while loading the breeds.";
-}
-
 // Copies from a table row only the fields Apex expects. The row also carries fields the table made up, such as inOrg,
 // and the call to Apex should not depend on how the table works.
 function toBreedPayload(row) {
@@ -150,7 +144,7 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
     try {
       // Wait for Apex to call the Dog API and check the org. Apex builds the page in the chosen direction from the
       // whole list, so Next and Previous keep the order the user picked.
-      const page = await getBreedPage({ pageNumber, descending: this.sortDirection === "desc" });
+      const page = await getBreedPage({ pageNumber, sortDirection: this.sortDirection });
 
       // A newer request has started: this answer is out of date, so ignore it
       if (thisRequest !== this.requestCounter) {
@@ -170,7 +164,7 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
       // table is empty; the toast makes sure the failure is noticed even if the user is looking elsewhere.
       if (thisRequest === this.requestCounter) {
         this.errorMessage = getErrorMessage(error);
-        this.showToast("error", "Could not load the dog breeds", this.errorMessage);
+        showToast(this, "error", "Could not load the dog breeds", this.errorMessage);
       }
       // A failure of an out-of-date request does not count: the newer request decides what happens next
       return thisRequest !== this.requestCounter;
@@ -180,11 +174,6 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
         this.isLoading = false;
       }
     }
-  }
-
-  // Raises a toast; the variant is "success", "error", "warning" or "info"
-  showToast(variant, title, message) {
-    this.dispatchEvent(new ShowToastEvent({ variant, title, message }));
   }
 
   // True when the table has at least one row to show
@@ -261,7 +250,7 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
       }
     } catch (error) {
       // The call itself failed, for example a lost connection or a missing permission on the Apex class
-      this.showToast("error", "The action could not be completed", getErrorMessage(error));
+      showToast(this, "error", "The action could not be completed", getErrorMessage(error));
     }
     // loadPage keeps the spinner on until the reload ends, then switches it off
     await this.loadPage(this.currentPage);
@@ -306,9 +295,9 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
   reportResult(result, failureTitle, successTitle, successMessage) {
     if (result.failureCount > 0 || result.successCount === 0) {
       const reason = result.errors.length > 0 ? result.errors.join(" ") : "Nothing was changed. The table will reload.";
-      this.showToast("error", failureTitle, reason);
+      showToast(this, "error", failureTitle, reason);
     } else {
-      this.showToast("success", successTitle, successMessage);
+      showToast(this, "success", successTitle, successMessage);
     }
   }
 }

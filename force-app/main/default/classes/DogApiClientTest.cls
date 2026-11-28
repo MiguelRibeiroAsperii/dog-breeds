@@ -1,0 +1,223 @@
+/**
+ * @description Tests for DogApiClient. The private methods are tested directly through @TestVisible; the
+ * callout is never real: a fake Dog API (DogApiMock) answers with saved JSON from the static resources. Nothing here
+ * touches the org's data, so there is no setup method and no user to run as.
+ */
+@SuppressWarnings('PMD.ApexUnitTestClassShouldHaveRunAs')
+@IsTest
+private class DogApiClientTest {
+  /**
+   * @description Calls getPage and returns the error message it throws; fails the test if nothing is thrown.
+   * @return The message of the exception that getPage threw
+   */
+  private static String errorMessageFromGetPage() {
+    String message;
+    try {
+      DogApiClient.getPage(1);
+    } catch (AuraHandledException error) {
+      message = error.getMessage();
+    }
+
+    // If nothing was thrown, the message is still null and this assertion fails
+    Assert.isNotNull(message, 'getPage should have thrown an exception');
+    return message;
+  }
+
+  /**
+   * @description Scenario: the midpoint of a range is rounded half up to the requested decimals, and an incomplete
+   * range gives null. Each assertion names the case it checks.
+   */
+  @IsTest
+  static void midpointReturnsRoundedMidpointOrNull() {
+    Assert.areEqual(14, DogApiClient.midpoint(12, 15, 0), '13.5 rounds half up to a whole 14');
+    Assert.areEqual(25.3, DogApiClient.midpoint(20, 30.5, 1), '25.25 rounds half up to 25.3 at one decimal');
+    Assert.areEqual(12, DogApiClient.midpoint(10, 14, 0), '12 exactly, so there is nothing to round');
+    Assert.isNull(DogApiClient.midpoint(null, 15, 0), 'A missing minimum means no range');
+    Assert.isNull(DogApiClient.midpoint(12, null, 0), 'A missing maximum means no range');
+  }
+
+  /**
+   * @description Scenario: a real breed with every field present is copied into a row, with the ranges turned into
+   * midpoints. Parsing does not look at the org, so the row has no record id yet.
+   */
+  @IsTest
+  static void parseMapsAFullBreed() {
+    DogBreedController.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage'));
+
+    // The saved first page holds three breeds
+    Assert.areEqual(3, page.breeds.size());
+
+    // The first is a real breed with every field present
+    DogBreedController.BreedRow row = page.breeds[0];
+    Assert.areEqual(DogBreedTestSupport.AFFENPINSCHER_ID, row.externalId);
+    Assert.areEqual('Affenpinscher', row.name);
+    Assert.isTrue(row.description.startsWith('The Affenpinscher'), 'The description is copied');
+    Assert.areEqual(15.0, row.averageLifespan, '(14 + 16) / 2');
+    Assert.areEqual(5.0, row.maleAverageWeight, '(4 + 6) / 2');
+    Assert.areEqual(5.0, row.femaleAverageWeight, '(4 + 6) / 2');
+    Assert.isTrue(row.hypoallergenic);
+    Assert.areEqual('Germany', row.originCountry);
+    Assert.isNull(row.recordId, 'Matching against the org happens in getBreedPage');
+  }
+
+  /**
+   * @description Scenario: ranges whose middle falls exactly on a half value are rounded up: the lifespan to a
+   * whole year, the weights to one decimal.
+   */
+  @IsTest
+  static void parseRoundsHalfValuesUp() {
+    DogBreedController.BreedRow row = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds[1];
+
+    Assert.areEqual(14.0, row.averageLifespan, '(12 + 15) / 2 = 13.5 rounds half up to 14');
+    Assert.areEqual(25.3, row.maleAverageWeight, '(20 + 30.5) / 2 = 25.25 rounds half up to 25.3');
+    Assert.areEqual(21.5, row.femaleAverageWeight, '(18 + 25) / 2');
+    Assert.isFalse(row.hypoallergenic);
+    Assert.areEqual('Portugal', row.originCountry);
+  }
+
+  /**
+   * @description Scenario: a breed for which the API sends no ranges, no origin and no hypoallergenic flag. The row
+   * must still be built: missing values stay empty and the flag counts as false.
+   */
+  @IsTest
+  static void parseKeepsMissingValuesEmpty() {
+    DogBreedController.BreedRow row = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds[2];
+
+    // The name is there, everything else the API left out stays empty
+    Assert.areEqual('Sample Sparse Breed', row.name);
+    Assert.isNull(row.averageLifespan);
+    Assert.isNull(row.maleAverageWeight);
+    Assert.isNull(row.femaleAverageWeight);
+    Assert.isNull(row.originCountry);
+    Assert.isFalse(row.hypoallergenic, 'A missing flag is saved as false');
+  }
+
+  /**
+   * @description Scenario: on the first page the API sends next and last, so the paging numbers are copied as they
+   * are.
+   */
+  @IsTest
+  static void parseReadsPagingOnTheFirstPage() {
+    DogBreedController.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage'));
+
+    Assert.areEqual(1, page.currentPage);
+    Assert.areEqual(2, page.nextPage);
+    Assert.areEqual(29, page.lastPage);
+    Assert.areEqual(283, page.totalRecords);
+  }
+
+  /**
+   * @description Scenario: on the last page the API leaves out next and last. There must be no next page, and the
+   * last page is the current one.
+   */
+  @IsTest
+  static void parseHandlesTheLastPageWithoutNextAndLast() {
+    DogBreedController.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiLastPage'));
+
+    Assert.areEqual(1, page.breeds.size());
+    Assert.areEqual(29, page.currentPage);
+    Assert.isNull(page.nextPage, 'There is no page after the last one');
+    Assert.areEqual(29, page.lastPage, 'The API sends no "last", so it is the current page');
+    Assert.areEqual(283, page.totalRecords);
+    Assert.areEqual(11.0, page.breeds[0].averageLifespan, '(10 + 12) / 2');
+  }
+
+  /**
+   * @description Scenario: the response has paging but no list of breeds. The page is empty, not null, and keeps
+   * its paging numbers.
+   */
+  @IsTest
+  static void parseHandlesAResponseWithoutData() {
+    DogBreedController.BreedPage page = DogApiClient.parse(
+      '{"meta":{"pagination":{"current":1,"next":2,"last":29,"records":283}}}'
+    );
+
+    Assert.isTrue(page.breeds.isEmpty(), 'There are no breeds, but the list exists');
+    Assert.areEqual(1, page.currentPage);
+    Assert.areEqual(283, page.totalRecords);
+  }
+
+  /**
+   * @description Scenario: the response has breeds but no paging block, so every paging number stays empty instead
+   * of failing.
+   */
+  @IsTest
+  static void parseHandlesAResponseWithoutPaging() {
+    DogBreedController.BreedPage page = DogApiClient.parse('{"data":[{"id":"plain-1","attributes":{"name":"Plain"}}]}');
+
+    Assert.areEqual(1, page.breeds.size());
+    Assert.areEqual('Plain', page.breeds[0].name);
+    Assert.isNull(page.currentPage);
+    Assert.isNull(page.nextPage);
+    Assert.isNull(page.lastPage);
+    Assert.isNull(page.totalRecords);
+  }
+
+  /**
+   * @description Scenario: the API answers normally (status 200), so getPage returns the parsed page.
+   */
+  @IsTest
+  static void getPageReturnsTheParsedPage() {
+    Test.setMock(
+      HttpCalloutMock.class,
+      new DogBreedTestSupport.DogApiMock(200, DogBreedTestSupport.fixture('DogApiFirstPage'))
+    );
+
+    DogBreedController.BreedPage page = DogApiClient.getPage(1);
+
+    Assert.areEqual(3, page.breeds.size());
+    Assert.areEqual(1, page.currentPage);
+    Assert.areEqual(2, page.nextPage);
+  }
+
+  /**
+   * @description Scenario: asking for page 3 sends a GET to the Named Credential with page number 3 and a page size
+   * of 10.
+   */
+  @IsTest
+  static void getPageAsksForTheRequestedPage() {
+    DogBreedTestSupport.DogApiMock mock = new DogBreedTestSupport.DogApiMock(
+      200,
+      DogBreedTestSupport.fixture('DogApiFirstPage')
+    );
+    Test.setMock(HttpCalloutMock.class, mock);
+
+    DogApiClient.getPage(3);
+
+    Assert.areEqual('callout:Dog_API/breeds?page[number]=3&page[size]=10', mock.lastRequest.getEndpoint());
+    Assert.areEqual('GET', mock.lastRequest.getMethod());
+  }
+
+  /**
+   * @description Scenario: the API answers with an error status (500), so the user gets a message that names the
+   * status.
+   */
+  @IsTest
+  static void getPageFailsOnAnErrorStatus() {
+    Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.DogApiMock(500, '{}'));
+
+    Assert.areEqual('The Dog API answered with status 500. Please try again later.', errorMessageFromGetPage());
+  }
+
+  /**
+   * @description Scenario: the API answers 200 but the body is not valid JSON, so the user gets a readable message
+   * instead of a crash.
+   */
+  @IsTest
+  static void getPageFailsOnUnreadableJson() {
+    Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.DogApiMock(200, 'this is not json'));
+
+    Assert.areEqual('The Dog API sent a response we could not read.', errorMessageFromGetPage());
+  }
+
+  /**
+   * @description Scenario: the API cannot be reached at all (timeout or network failure), so the user gets a short
+   * message.
+   */
+  @IsTest
+  static void getPageFailsWhenTheApiIsUnreachable() {
+    Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.DogApiMock(0, null).unreachable());
+
+    Assert.areEqual('Could not reach the Dog API. Please try again.', errorMessageFromGetPage());
+  }
+}
