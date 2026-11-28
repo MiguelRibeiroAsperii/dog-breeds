@@ -1,4 +1,6 @@
 import { LightningElement } from "lwc";
+// Raises a toast: the message bar that appears at the top of the page and fades away
+import { ShowToastEvent } from "lightning/platformShowToastEvent";
 // The Apex method that returns one page of breeds with the org status of each; called with await, not @wire,
 // because the method is not cacheable
 import getBreedPage from "@salesforce/apex/DogBreedController.getBreedPage";
@@ -14,30 +16,31 @@ const COLUMNS = [
   // No width: the description takes whatever space the other columns leave. It uses the custom type of dogBreedTable,
   // which wraps the text to 3 lines without splitting words with hyphens
   { label: "Description", fieldName: "description", type: "breedDescription", wrapText: true },
-  // Whole years; the number type formats the value, and the column is centered
+  // Whole years; the number type formats the value, and the column is centered. The label uses the words of the
+  // assignment, with the unit added, and the width is what the full header needs
   {
-    label: "Avg lifespan (yrs)",
+    label: "Average Lifespan (years)",
     fieldName: "averageLifespan",
     type: "number",
-    initialWidth: 125,
+    initialWidth: 190,
     cellAttributes: CENTERED,
     typeAttributes: { maximumFractionDigits: 0 }
   },
-  // Weights always show one decimal, as they are stored; 170 px is the width the full header needs
+  // Weights always show one decimal, as they are stored; the label again follows the assignment
   {
-    label: "Male avg weight (kg)",
+    label: "Male Average Weight (kg)",
     fieldName: "maleAverageWeight",
     type: "number",
-    initialWidth: 170,
+    initialWidth: 190,
     cellAttributes: CENTERED,
     typeAttributes: { minimumFractionDigits: 1, maximumFractionDigits: 1 }
   },
-  // Same as above; the longer label needs 185 px
+  // Same as above; the longer label needs a little more room
   {
-    label: "Female avg weight (kg)",
+    label: "Female Average Weight (kg)",
     fieldName: "femaleAverageWeight",
     type: "number",
-    initialWidth: 185,
+    initialWidth: 200,
     cellAttributes: CENTERED,
     typeAttributes: { minimumFractionDigits: 1, maximumFractionDigits: 1 }
   },
@@ -49,7 +52,8 @@ const COLUMNS = [
     initialWidth: 130,
     cellAttributes: CENTERED
   },
-  { label: "Origin", fieldName: "originCountry", type: "text", initialWidth: 110 },
+  // Wide enough for the longest country names, such as "United Kingdom", which were cut off at 110 px
+  { label: "Origin", fieldName: "originCountry", type: "text", initialWidth: 135 },
   // Whether the breed already exists as a record in the org (calculated in loadPage); centered like the other tick box
   { label: "In org", fieldName: "inOrg", type: "boolean", initialWidth: 80, cellAttributes: CENTERED }
 ].map((column) => ({ ...column, hideDefaultActions: true }));
@@ -113,9 +117,11 @@ export default class DogBreedExplorer extends LightningElement {
       this.currentPage = page.currentPage ?? pageNumber;
       this.lastPage = page.lastPage ?? this.currentPage;
     } catch (error) {
-      // Same check: only the latest request may show an error
+      // Same check: only the latest request may show an error. The banner stays on the page and explains why the
+      // table is empty; the toast makes sure the failure is noticed even if the user is looking elsewhere.
       if (thisRequest === this.requestCounter) {
         this.errorMessage = getErrorMessage(error);
+        this.showToast("error", "Could not load the dog breeds", this.errorMessage);
       }
     } finally {
       // Hide the spinner, but only if this is still the latest request; an older one must not hide it early
@@ -123,6 +129,11 @@ export default class DogBreedExplorer extends LightningElement {
         this.isLoading = false;
       }
     }
+  }
+
+  // Raises a toast; the variant is "success", "error", "warning" or "info"
+  showToast(variant, title, message) {
+    this.dispatchEvent(new ShowToastEvent({ variant, title, message }));
   }
 
   // True when the table has at least one row to show
@@ -133,11 +144,6 @@ export default class DogBreedExplorer extends LightningElement {
   // True when a request finished without an error and there is nothing to show
   get hasNoRows() {
     return !this.isLoading && !this.errorMessage && !this.hasRows;
-  }
-
-  // The footer asked for the page before the current one
-  handlePrevious() {
-    this.loadPage(this.currentPage - 1);
   }
 
   // The footer asked for a page: the event detail holds its number
