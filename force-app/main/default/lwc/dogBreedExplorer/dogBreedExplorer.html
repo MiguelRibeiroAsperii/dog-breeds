@@ -14,6 +14,13 @@
       >
         <span class="slds-assistive-text">Error</span>
         <h2>{errorMessage}</h2>
+        <!-- Without rows there is no footer, so this is the way out of a failed load -->
+        <lightning-button
+          class="slds-var-m-left_small"
+          label="Try again"
+          variant="neutral"
+          onclick={handleRetry}
+        ></lightning-button>
       </div>
 
       <!-- How many breeds the Dog API has in total; hidden until the first answer arrives -->
@@ -23,7 +30,8 @@
 
       <!-- The table, our own extension of lightning-datatable (see dogBreedTable): key-field tells it which property
            identifies a row, the checkbox column is not needed yet. sorted-by and sorted-direction draw the arrow in
-           the header, and the sort event tells this component which header the user clicked -->
+           the header, and the sort event tells this component which header the user clicked. The rowaction event
+           reports the entry picked in a row menu -->
       <c-dog-breed-table
         key-field="externalId"
         data={rows}
@@ -33,6 +41,7 @@
         sorted-by={sortedBy}
         sorted-direction={sortDirection}
         onsort={handleSort}
+        onrowaction={handleRowAction}
       ></c-dog-breed-table>
 
       <!-- Shown when a request finished without errors but returned no breeds -->
