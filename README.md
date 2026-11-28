@@ -52,6 +52,14 @@ sf apex run test --test-level RunLocalTests --code-coverage --result-format huma
 All the Apex tests pass with 100% coverage on every class. The callouts are never real: `HttpCalloutMock` fakes the Dog
 API, and two saved API answers in `force-app/main/default/staticresources` serve as fixtures.
 
+The components have Jest tests (44 tests: the page, the footer and the helpers). Apex and the Dog API are mocked, so
+they need no org:
+
+```bash
+npm install
+npm run test:unit
+```
+
 ### Check the code quality
 
 ```bash
@@ -111,4 +119,5 @@ dogBreedExplorer ── getBreedPage ───────▶ DogBreedController
   would remove those callouts; it was left out to keep the design simple.
 - The search matches the breed name only, as the brief asks. Searching the description or the origin would be a small
   change in `DogBreedPageLoader`.
-- Only the Apex has automated tests; the components were tested by hand in the org.
+- The Jest tests run the components against mocks. They do not replace a look at the real page in the org, for example
+  for the table layout on a narrow window.
