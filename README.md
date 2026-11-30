@@ -6,7 +6,10 @@ Web Components, and it was built as a take-home assignment.
 
 ## What it does
 
-The **Dog Breeds** app has a **Breed Explorer** tab that shows one page of ten breeds at a time (283 in total).
+The **Dog Breeds** app has a **Breed Explorer** tab that shows one page of ten breeds at a time (the Dog API lists 283
+breeds at the time of writing).
+
+![The Breed Explorer page: search box, Search all breeds checkbox, total, bulk buttons, the table of breeds with the In org column and row menus, and the footer with Previous, the page number and Next. Dashed outlines mark the component that draws each part.](docs/images/breed-explorer-layout.svg)
 
 | Requirement                                                   | How it works                                                                                                                                                                                                                                                                                                            |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -32,7 +35,7 @@ sf org login web --alias dogs
 # 2. Deploy everything (object, layout, Apex, components, app, tabs, credentials, permission set)
 sf project deploy start --source-dir force-app --target-org dogs
 
-# 3. Give your user access (object, Apex, the Dog API connection, the app and the tab)
+# 3. Give your user access (object, Apex, the Dog API connection, the app and its tabs)
 sf org assign permset --name Dog_Breed_Manager --target-org dogs
 
 # 4. Open the org, then pick the Dog Breeds app in the App Launcher
@@ -69,19 +72,43 @@ sf code-analyzer run --workspace force-app --target force-app --rule-selector re
 ```
 
 With the recommended rules (PMD, ESLint, RetireJS and copy-paste detection) the analyzer reports no violations.
-Prettier and ESLint run on every commit through Husky and lint-staged.
+
+Every commit also runs checks of its own, through Husky and lint-staged: Prettier formats the staged files, ESLint
+checks the staged component code, and Jest runs the tests related to the staged components. A failure stops the commit
+([docs/ARCHITECTURE.md, section 11](docs/ARCHITECTURE.md#11-development-workflow) shows the whole chain).
 
 ## How it is built
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the architecture in depth, with diagrams of every flow from the
 click to the database and back. In short:
 
-```
-Browser                                   Salesforce (Apex)                       Outside
-dogBreedExplorer ── getBreedPage ───────▶ DogBreedController ──▶ DogBreedPageLoader ──▶ DogApiClient ──▶ Dog API
-  ├─ dogBreedTable (the grid)                    │                                       (Named Credential)
-  ├─ dogBreedPagination (the footer)             └──▶ DogBreedRepository (records: read, create, delete)
-  └─ dogBreedUtils (toasts, error text)
+```mermaid
+flowchart LR
+  subgraph browser["Browser (Lightning Web Components)"]
+    exp["dogBreedExplorer<br/>the page"]
+    table["dogBreedTable<br/>the grid"]
+    footer["dogBreedPagination<br/>the footer"]
+    utils["dogBreedUtils<br/>toasts, error text, search rule"]
+    exp --> table
+    exp --> footer
+    exp -.-> utils
+  end
+
+  subgraph apex["Salesforce server (Apex)"]
+    ctrl["DogBreedController<br/>the only entry point"]
+    loader["DogBreedPageLoader<br/>A to Z, Z to A, search"]
+    client["DogApiClient<br/>callout and parsing"]
+    repo["DogBreedRepository<br/>read, create, delete"]
+    ctrl --> loader --> client
+    ctrl --> repo
+  end
+
+  api(["Dog API"])
+  db[("Dog_Breed__c<br/>records")]
+
+  exp -- "getBreedPage<br/>createBreeds<br/>deleteBreeds" --> ctrl
+  client -- "Named Credential<br/>callout:Dog_API" --> api
+  repo -- "user mode" --> db
 ```
 
 **Components** (`force-app/main/default/lwc`)
@@ -123,6 +150,9 @@ dogBreedExplorer ── getBreedPage ───────▶ DogBreedController
   them the rows arrive empty. The data classes in `DogBreedController` explain this.
 - **Bulk actions report each row.** `Database.insert` and `Database.delete` run with partial success, so one bad row does not
   stop the others, and the result carries the counts and the reasons.
+- **Navigate to record shows no spinner and no toast.** Create and delete change data and wait for the server, so they
+  show both. Navigating changes nothing and has no outcome to report: the record page opening is the confirmation, and
+  Lightning's navigation service does not tell the component whether it succeeded.
 
 ## Known limits and next steps
 

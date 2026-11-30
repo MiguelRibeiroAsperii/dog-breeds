@@ -18,6 +18,7 @@ The diagrams use [Mermaid](https://mermaid.js.org/), which GitHub and most Markd
 8. [Security](#8-security)
 9. [Tests](#9-tests)
 10. [File map](#10-file-map)
+11. [Development workflow](#11-development-workflow)
 
 ---
 
@@ -70,16 +71,22 @@ flowchart TB
   ps["Permission set<br/>Dog_Breed_Manager"]
 
   app["App<br/>Dog Breeds"]
+  logo["Content asset<br/>dog_breeds_app_icon"]
   t1["Tab: Breed Explorer<br/>(component tab)"]
   t2["Tab: Dog Breeds<br/>(object tab)"]
   cmp["LWC<br/>dogBreedExplorer"]
   obj[("Object<br/>Dog_Breed__c")]
+  layout["Page layout<br/>Dog Breed Layout"]
+  list["List view<br/>All"]
   ctrl["Apex class<br/>DogBreedController"]
   nc["Named Credential Dog_API<br/>https://dogapi.dog/api/v2"]
   ec["External Credential Dog_API<br/>no authentication,<br/>principal Dog_API_Principal"]
 
+  app -- "logo" --> logo
   app --> t1 --> cmp
   app --> t2 --> obj
+  obj -- "record page" --> layout
+  obj -- "list page" --> list
   cmp -- "calls" --> ctrl
   ctrl -- "callouts through" --> nc
   nc -- "authentication defined by" --> ec
@@ -106,7 +113,7 @@ class, cannot use the Dog API connection and cannot read or change the records (
 | Content asset       | `dog_breeds_app_icon`                    | The app logo                                                                   |
 | Tab (component)     | `Breed_Explorer`                         | Opens `dogBreedExplorer` as a full page                                        |
 | Tab (object)        | `Dog_Breed__c`                           | The standard list and record pages of the object                               |
-| LWC                 | `dogBreedExplorer`                       | The page: state, Apex calls, toasts                                            |
+| LWC                 | `dogBreedExplorer`                       | The page: state, page filter, Apex calls, toasts                               |
 | LWC                 | `dogBreedTable`                          | `lightning-datatable` with one custom column type                              |
 | LWC                 | `dogBreedPagination`                     | The footer: Previous, Next, page field                                         |
 | LWC                 | `dogBreedUtils`                          | Shared functions (error text, toasts, search rule); no template                |
@@ -151,27 +158,21 @@ description.
 
 ### 3.1 The page and its components
 
-What the user sees, from top to bottom, and which component draws each part:
+What the user sees when the tab opens. Each dashed outline is one component: blue is the page itself, green the
+table, orange the footer.
 
-```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│ Breed Explorer   (page header drawn by Lightning for the tab)                │
-│ ┌ lightning-card: Dog Breeds ──────────────────────────────────────────────┐ │
-│ │ [!] error banner ............ [Try again]   (after a failed load)        │ │
-│ │ [ Filter this page by breed name            ]  [ ] Search all breeds     │ │
-│ │ 283 breeds available ... [+ Create selected (n)] [Delete selected (n)]   │ │
-│ │ ┌ c-dog-breed-table ───────────────────────────────────────────────────┐ │ │
-│ │ │ [ ] Breed Name ^ | Description     | Lifespan | ... | In org | v     │ │ │
-│ │ │ [ ] Affenpinscher| The Affenpin... |    15    | ... |   ✓    | v     │ │ │
-│ │ └──────────────────────────────────────────────────────────────────────┘ │ │
-│ │ (empty-state text when there is no breed to show)                        │ │
-│ ├ card footer: c-dog-breed-pagination ─────────────────────────────────────┤ │
-│ │              [< Previous]   Page [ 1 ] of 29   [Next >]                  │ │
-│ │              (message when the typed page is not valid)                  │ │
-│ └──────────────────────────────────────────────────────────────────────────┘ │
-│ While a request runs, the spinner covers the card body.                      │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
+![The Breed Explorer page: the search box and the Search all breeds checkbox, the total and the two bulk buttons, the table of breeds with its In org column and row menus, and the footer with Previous, the page number and Next. Dashed outlines mark the three components that draw it.](images/breed-explorer-layout.svg)
+
+| Part of the page                                             | Drawn by                                     | Shown                                        |
+| ------------------------------------------------------------ | -------------------------------------------- | -------------------------------------------- |
+| Card with the title "Dog Breeds"                             | `c-dog-breed-explorer` (a `lightning-card`)  | Always                                       |
+| Error banner with **Try again**                              | `c-dog-breed-explorer`                       | After a load failed                          |
+| Search box and **Search all breeds**                         | `c-dog-breed-explorer`                       | Once there are rows, or while a search is on |
+| Total line, **Create selected (n)**, **Delete selected (n)** | `c-dog-breed-explorer`                       | Always                                       |
+| Table of breeds, its header and the row menus                | `c-dog-breed-table`                          | Always                                       |
+| Message when there is no breed to show                       | `c-dog-breed-explorer`                       | When the table has no rows                   |
+| Previous, page number field, Next                            | `c-dog-breed-pagination`, in the card footer | When the page has rows                       |
+| Spinner over the card body                                   | `c-dog-breed-explorer`                       | While a request runs                         |
 
 How the components are put together:
 
@@ -204,11 +205,17 @@ flowchart LR
   exp["dogBreedExplorer<br/>(owns the state)"]
   table["dogBreedTable"]
   footer["dogBreedPagination"]
+  box["Search box<br/>lightning-input type search"]
+  scope["Search all breeds<br/>lightning-input type checkbox"]
 
   exp -- "data, columns, selected-rows,<br/>sorted-by, sorted-direction" --> table
   table -- "sort, rowaction, rowselection" --> exp
   exp -- "current-page, last-page, is-loading" --> footer
   footer -- "gotopage (detail: page number)" --> exp
+  exp -- "value, placeholder" --> box
+  box -- "change, commit" --> exp
+  exp -- "checked, disabled" --> scope
+  scope -- "change" --> exp
 ```
 
 | From → to             | Name                   | Content                                   | What the explorer does                        |
@@ -289,6 +296,23 @@ stateDiagram-v2
 | Origin                     | `originCountry`       | text               |                                                        |
 | In org                     | `inOrg`               | boolean            | Computed in the browser from `recordId`                |
 | (row menu)                 |                       | action             | Entries depend on `inOrg` (see [6.6](#66-row-actions)) |
+
+Every column has its header menu switched off (`hideDefaultActions`), because it only offers wrapping and clipping
+choices this table does not need. Every column except the description starts at a width that fits its full header (the
+user can still resize it), and the number and tick columns are centered. The description has no width, so it takes
+the space the other columns leave and grows on a wide screen.
+
+The description uses a column type of its own because the standard text type, when it wraps, splits long words with
+hyphens ("origi-nally"), and that cannot be switched off from outside the datatable. `dogBreedTable` extends
+`lightning-datatable` and registers the type:
+
+```mermaid
+flowchart LR
+  base["lightning/datatable<br/>LightningDatatable"] -- "extended by" --> table["dogBreedTable"]
+  table -- "static customTypes<br/>breedDescription" --> tpl["breedDescription.html"]
+  tpl --> cell["Cell: at most 3 lines,<br/>ellipsis, no hyphens,<br/>full text on hover"]
+  col["Description column<br/>type: breedDescription"] -. "drawn with" .-> tpl
+```
 
 ---
 
@@ -558,19 +582,33 @@ The API only sends A to Z. Position 0 is the first breed from A to Z and positio
 holds positions `283 − 10p` up to `292 − 10p`, read backwards; positions below 0 do not exist, so page 29 holds only
 positions 0 to 2.
 
-```
-A to Z list, as the API pages it (10 per page)
+Worked example, page 1 from Z to A:
 
-API page     1        2      ...      27          28          29
-positions   0-9     10-19    ...    260-269    270-279     280-282
+```mermaid
+flowchart LR
+  subgraph list["The A to Z list, as the API pages it (10 breeds per page)"]
+    direction LR
+    p1["API page 1<br/>positions 0-9"] ~~~ p2["API page 2<br/>positions 10-19"] ~~~ more["..."] ~~~ p28["API page 28<br/>positions 270-279"] ~~~ p29["API page 29<br/>positions 280-282"]
+  end
 
-Z to A page 1 = positions 282 down to 273
-  1. getPage(1)  -> total = 283
-  2. getPage(28) -> positions 270-279
-  3. getPage(29) -> positions 280-282
-  joined list = positions 270..282 (13 rows), wanted rows start at offset 3
-  read from index 12 down to index 3 -> positions 282, 281, ..., 273
+  p1 -- "1. read first,<br/>only for the total: 283" --> range["Z to A page 1 needs<br/>positions 273 to 282"]
+  range -- "2. read" --> p28
+  range -- "3. read" --> p29
+  p28 --> joined["Joined list<br/>positions 270 to 282<br/>(13 rows)"]
+  p29 --> joined
+  joined -- "skip the first 3,<br/>read the rest backwards" --> result["Z to A page 1<br/>positions 282, 281, ..., 273"]
+
+  classDef read fill:#e8f4fd,stroke:#0176d3
+  class p1,p28,p29 read
 ```
+
+| Z to A page | Positions it holds | API pages read            | Callouts |
+| ----------- | ------------------ | ------------------------- | -------- |
+| 1           | 282 down to 273    | 1 (for the total), 28, 29 | 3        |
+| 2           | 272 down to 263    | 1, 27, 28                 | 3        |
+| 27          | 22 down to 13      | 1, 2, 3                   | 3        |
+| 28          | 12 down to 3       | 1 (also holds 3-9), 2     | 2        |
+| 29          | 2 down to 0        | 1 (holds all of them)     | 1        |
 
 ```mermaid
 sequenceDiagram
@@ -605,16 +643,44 @@ Mountain Dog" before "Great Pyrenees". Z to A is the exact reverse of that order
 The search box looks only at the breed name, and it works in one of two ways, chosen with the **Search all breeds**
 checkbox next to it.
 
-| Checkbox      | Where it looks                                    | When it runs                | Cost                         |
-| ------------- | ------------------------------------------------- | --------------------------- | ---------------------------- |
-| Off (default) | The rows of the page on screen, as the brief asks | On every key                | None: it runs in the browser |
-| On            | Every breed of the Dog API                        | When the user presses Enter | 3 or more callouts (see 6.2) |
+| Checkbox      | Where it looks                                    | When it runs                | Cost                                                              |
+| ------------- | ------------------------------------------------- | --------------------------- | ----------------------------------------------------------------- |
+| Off (default) | The rows of the page on screen, as the brief asks | On every key                | None: it runs in the browser                                      |
+| On            | Every breed of the Dog API                        | When the user presses Enter | 3 or more callouts (see [6.2](#62-how-apex-decides-what-to-load)) |
+
+The two ways of searching, and what moves the page from one to the other:
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "Checkbox off: page filter" as off {
+    AllRows: All rows of the page
+    SomeRows: Rows whose name matches
+    AllRows --> SomeRows: text typed
+    SomeRows --> AllRows: box emptied
+  }
+  state "Checkbox on: search of all breeds" as on {
+    NoSearch: Page of all breeds
+    Matches: Page of the matches
+    NoSearch --> Matches: Enter, with text
+    Matches --> Matches: Enter, with other text
+    Matches --> NoSearch: box emptied
+  }
+  [*] --> AllRows: tab opened
+  off --> on: ticked, searches the text in the box at once
+  on --> off: unticked, reloads page 1 without a search
+```
 
 **Filtering the page (checkbox off).** `handleSearchChange` keeps the typed text in `searchText`, and
 `updateVisibleRows` keeps the rows whose name matches it. Apex is never called. The filter stays on when the user goes
 to another page, sorts, or after a row action: every load runs `updateVisibleRows` on the new rows. The line above the
 table says, for example, `2 of 10 breeds on this page match "terrier"`, and the footer stays, so the user can look
 for the breed on the next page.
+
+The page in the org with "akita" typed in the box: one of the ten breeds of page 1 is left, and the footer still
+offers the other pages.
+
+![Breed Explorer in the org with "akita" in the search box: the line above the table reads 1 of 10 breeds on this page match "akita", the table shows only Akita, ticked In org, and the footer shows Page 1 of 29.](images/page-filter.webp)
 
 ```mermaid
 sequenceDiagram
@@ -645,8 +711,8 @@ sequenceDiagram
   participant R as DogBreedRepository
 
   U->>E: types "gold retr" and presses Enter (commit)
-  E->>E: applySearch: trims the text, stops if it is the search already applied
-  E->>E: remembers the old search, applies the new one
+  E->>E: handleSearchCommit trims the text and calls applySearch
+  E->>E: applySearch stops if it is the search already applied, otherwise remembers the old search and applies the new one
   E->>C: getBreedPage(1, sortDirection, "gold retr")
   C->>L: load(1, sortDirection, "gold retr")
   L->>A: getAllBreeds()
@@ -683,16 +749,16 @@ flowchart LR
 - Only the name is searched; the description and the origin are not.
 - A breed without a name never matches.
 
-What each action in the search area does:
+What each action in the search area does, depending on whether the checkbox is ticked at that moment:
 
-| User action                        | Event fired        | Checkbox off (page filter)                                           | Checkbox on (all breeds)                                                                                                 |
-| ---------------------------------- | ------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Types text                         | `change`           | The table shows the matching rows                                    | Nothing yet; the search waits for Enter                                                                                  |
-| Presses Enter                      | `commit`           | Nothing more; the filter already runs                                | Searches all breeds, from page 1 of the matches                                                                          |
-| Clicks the clear button of the box | `commit`, `change` | Every row of the page is shown again                                 | One reload of page 1 without a search; if both events arrive, the second finds the search already empty and does nothing |
-| Deletes all the text               | `change`           | Same as clearing                                                     | Same as clearing                                                                                                         |
-| Ticks the checkbox                 | `change`           | n/a                                                                  | Searches all breeds for the text already in the box, if any                                                              |
-| Unticks the checkbox               | `change`           | Reloads page 1 without a search, if one was applied, then filters it | n/a                                                                                                                      |
+| User action                        | Event fired        | While the checkbox is off (page filter)                     | While the checkbox is on (all breeds)                                                                                    |
+| ---------------------------------- | ------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Types text                         | `change`           | The table shows the matching rows                           | Nothing yet; the search waits for Enter                                                                                  |
+| Presses Enter                      | `commit`           | Nothing more; the filter already runs                       | Searches all breeds, from page 1 of the matches                                                                          |
+| Clicks the clear button of the box | `commit`, `change` | Every row of the page is shown again                        | One reload of page 1 without a search; if both events arrive, the second finds the search already empty and does nothing |
+| Deletes all the text               | `change`           | Same as clearing                                            | Same as clearing                                                                                                         |
+| Ticks the checkbox                 | `change`           | Searches all breeds for the text already in the box, if any | n/a                                                                                                                      |
+| Unticks the checkbox               | `change`           | n/a                                                         | Reloads page 1 without a search, if one was applied, then the box filters it                                             |
 
 If a search of all breeds fails, the previous search is put back in the state, because the rows on screen still belong
 to it; if the request came from the checkbox, the checkbox goes back too. The typed text stays in the box, so pressing
@@ -761,6 +827,33 @@ sequenceDiagram
 | A wrong number is refused                    | "Enter a whole number from 1 to N." appears under the footer, and the wrong number stays in the field so the user can fix it        |
 | Leaving the field drops what was typed       | On blur the field shows the current page again                                                                                      |
 | After a failed load the field is right again | `renderedCallback` puts the current page back when the page changes or a request ends; any other render leaves the typed text alone |
+
+The page field on its own, from the user's point of view:
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  Showing: Shows the page on screen
+  Editing: Holds what the user types
+  Refused: Keeps the wrong number,<br/>message under the footer
+  Loading: Field disabled,<br/>request running
+
+  [*] --> Showing
+  Showing --> Editing: a key other than Enter
+  Editing --> Editing: more keys, nothing is loaded
+  Editing --> Refused: Enter, not a whole number from 1 to N
+  Refused --> Editing: next key, the message goes away
+  Editing --> Showing: Enter on the page already shown, or the field is left
+  Refused --> Showing: the field is left
+  Editing --> Loading: Enter, valid page, gotopage sent
+  Loading --> Showing: the request ends, the field shows the page on screen
+```
+
+`renderedCallback` keeps two private values to tell these cases apart: `syncedPage`, the page last written into the
+field, and `wasLoading`, the loading state at the previous render. It writes the current page into the field only when
+the page changed or a request just ended. That is why the message appearing or going away (a render of its own) never
+wipes what the user is typing, and why a failed request (the page did not change, but a request ended) still puts the
+right number back.
 
 ### 6.6 Row actions
 
@@ -854,7 +947,9 @@ The query before the delete is what limits the method to Dog Breed records: an i
 that no longer exists, matches nothing and is not deleted.
 
 **Navigate to record** needs no Apex. The explorer calls `NavigationMixin.Navigate` with a `standard__recordPage`
-reference (`Dog_Breed__c`, the row's `recordId`, `view`), and Lightning opens the record page.
+reference (`Dog_Breed__c`, the row's `recordId`, `view`), and Lightning opens the record page. It does not go through
+`runAction`, so it shows no spinner and no toast: nothing is saved or reloaded, the record page opening is the
+confirmation, and the navigation service gives the component no result to report.
 
 ### 6.7 Creating or deleting several breeds at once
 
@@ -1025,12 +1120,12 @@ flowchart LR
   j1 --> mocks
 ```
 
-| Helper            | What it stands in for                                                                                                                               |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DogApiMock`      | The Dog API answering with a given status and body, or failing like a network error; it keeps the last request                                      |
-| `PagedDogApiMock` | A Dog API with N generated breeds that pages like the real one, honours the page size and records every page asked for, so tests can count callouts |
-| Static resources  | Two saved API answers: a real first page and a made-up last page without `next` and `last`                                                          |
-| Test users        | A manager (with the permission set), an outsider (without it) and a read-only user (permission set built in the test)                               |
+| Helper            | What it stands in for                                                                                                                                                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DogApiMock`      | The Dog API answering with a given status and body, or failing like a network error; it keeps the last request                                                                                                                           |
+| `PagedDogApiMock` | A Dog API with N generated breeds that pages like the real one, honours the page size and records every page asked for, so tests can count callouts                                                                                      |
+| Static resources  | `DogApiFirstPage`: the first page cut down to one real breed (Affenpinscher) and two made-up ones that test rounding and missing values. `DogApiLastPage`: page 29 with one breed and, as the real API sends it, no `next` and no `last` |
+| Test users        | A manager (with the permission set), an outsider (without it) and a read-only user (permission set built in the test)                                                                                                                    |
 
 No test reaches the real Dog API or a real org: Apex tests use `HttpCalloutMock`, and Jest replaces the Apex methods
 with mocks.
@@ -1050,6 +1145,23 @@ with mocks.
 ---
 
 ## 10. File map
+
+The project root holds the configuration; the app itself is under `force-app`.
+
+```
+dog-breeds
+├── README.md                     what the app does, how to run it, design decisions
+├── docs/ARCHITECTURE.md          this document
+├── sfdx-project.json             Salesforce project: source folder and API version 68.0
+├── config/project-scratch-def.json   definition of a scratch org, if one is used
+├── package.json                  development tools and the npm scripts (tests, lint, format)
+├── jest.config.js                Jest set up for Lightning Web Components
+├── eslint.config.js              ESLint rules for the components and their tests
+├── .prettierrc, .prettierignore  formatting rules, including Apex and XML
+├── .husky/pre-commit             the checks that run before every commit (section 11)
+├── .forceignore                  files never deployed to the org, such as the Jest tests
+└── force-app/                    the app, below
+```
 
 ```
 force-app/main/default
@@ -1076,3 +1188,62 @@ force-app/main/default
 ├── staticresources/DogApiFirstPage.*, DogApiLastPage.*   saved API answers for the tests
 └── tabs/Breed_Explorer.*, Dog_Breed__c.*          component tab and object tab
 ```
+
+---
+
+## 11. Development workflow
+
+### 11.1 The tools
+
+| Tool                                    | What it does here                                                                       | Configured in                       |
+| --------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------- |
+| Salesforce CLI (`sf`)                   | Deploys the source, assigns the permission set, runs the Apex tests                     | `sfdx-project.json`                 |
+| Jest with `@salesforce/sfdx-lwc-jest`   | Runs the component tests in Node, with Apex and the Lightning modules replaced by mocks | `jest.config.js`                    |
+| ESLint with the Salesforce LWC rules    | Checks the component code and its tests                                                 | `eslint.config.js`                  |
+| Prettier, with the Apex and XML plugins | Formats every kind of file in the project the same way, lines up to 120 characters      | `.prettierrc`, `.prettierignore`    |
+| Husky and lint-staged                   | Run the checks below on the files of each commit                                        | `.husky/pre-commit`, `package.json` |
+| Salesforce Code Analyzer                | PMD, ESLint, RetireJS and copy-paste detection over the whole source                    | run by hand (see the README)        |
+
+The npm scripts:
+
+| Script                          | Runs                                                      |
+| ------------------------------- | --------------------------------------------------------- |
+| `npm test`, `npm run test:unit` | All the Jest tests                                        |
+| `npm run test:unit:watch`       | The Jest tests again on every saved change                |
+| `npm run test:unit:coverage`    | The Jest tests with a coverage report in `coverage/`      |
+| `npm run lint`                  | ESLint over the component code                            |
+| `npm run prettier`              | Prettier, rewriting every file that is not formatted      |
+| `npm run prettier:verify`       | Prettier, only reporting the files that are not formatted |
+
+### 11.2 What runs on every commit
+
+```mermaid
+flowchart TD
+  commit(["git commit"]) --> hook[".husky/pre-commit<br/>npm run precommit"]
+  hook --> staged["lint-staged<br/>looks only at the staged files"]
+  staged --> fmt["Prettier --write<br/>Apex, components, CSS, HTML, JS,<br/>JSON, Markdown, XML, YAML"]
+  staged --> lint["ESLint<br/>component JavaScript"]
+  staged --> jest["Jest --findRelatedTests --bail<br/>tests of the staged components"]
+  fmt --> ok{"all passed?"}
+  lint --> ok
+  jest --> ok
+  ok -- "yes" --> done(["commit created,<br/>formatted files included"])
+  ok -- "no" --> stop(["commit stopped,<br/>the error is shown"])
+```
+
+### 11.3 From a change to the org
+
+```mermaid
+flowchart LR
+  edit["Change the code"] --> local["npm test<br/>npm run lint"]
+  local --> commit["git commit<br/>(checks of 11.2)"]
+  commit --> validate["sf project deploy validate<br/>--test-level RunLocalTests<br/>nothing is saved in the org"]
+  validate -- "Apex tests pass" --> deploy["sf project deploy quick<br/>or deploy start"]
+  validate -- "a test fails" --> edit
+  deploy --> access["sf org assign permset<br/>Dog_Breed_Manager<br/>(first deploy only)"]
+  access --> check["Open Breed Explorer<br/>and try the change"]
+```
+
+A validation compiles everything and runs every Apex test in the org without saving anything; a quick deploy then
+reuses that validation for the next ten days instead of running the tests again. `.forceignore` keeps the Jest tests
+and the local tool files out of every deployment.

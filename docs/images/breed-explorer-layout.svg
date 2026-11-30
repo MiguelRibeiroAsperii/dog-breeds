@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" viewBox="0 0 1000 600" font-family="'Salesforce Sans', 'Segoe UI', Arial, sans-serif">
+  <title>Breed Explorer page, and the component that draws each part</title>
+  <defs>
+    <symbol id="tick" viewBox="0 0 14 12">
+      <polyline points="1,6 5,10 13,1" fill="none" stroke="#444444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="menu" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="9" fill="#ffffff" stroke="#0176d3" stroke-width="1.5"/>
+      <polyline points="6,8 10,12 14,8" fill="none" stroke="#0176d3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="box" viewBox="0 0 14 14">
+      <rect x="0.75" y="0.75" width="12.5" height="12.5" rx="2.5" fill="#ffffff" stroke="#939393" stroke-width="1.5"/>
+    </symbol>
+  </defs>
+
+  <!-- App navigation bar -->
+  <rect x="0" y="0" width="1000" height="44" fill="#ffffff"/>
+  <line x1="0" y1="44" x2="1000" y2="44" stroke="#dddbda"/>
+  <g fill="#706e6b">
+    <circle cx="16" cy="15" r="2"/><circle cx="23" cy="15" r="2"/><circle cx="30" cy="15" r="2"/>
+    <circle cx="16" cy="22" r="2"/><circle cx="23" cy="22" r="2"/><circle cx="30" cy="22" r="2"/>
+    <circle cx="16" cy="29" r="2"/><circle cx="23" cy="29" r="2"/><circle cx="30" cy="29" r="2"/>
+  </g>
+  <text x="46" y="28" font-size="17" fill="#181818">Dog Breeds</text>
+  <text x="160" y="28" font-size="13" fill="#0b5cab">Breed Explorer</text>
+  <rect x="152" y="40" width="108" height="3" fill="#0b5cab"/>
+  <text x="284" y="28" font-size="13" fill="#181818">Dog Breeds</text>
+
+  <!-- Page background and card -->
+  <rect x="0" y="45" width="1000" height="555" fill="#f3f3f3"/>
+  <rect x="24" y="64" width="952" height="512" rx="12" fill="#ffffff" stroke="#e5e5e5"/>
+
+  <!-- Card title -->
+  <rect x="44" y="80" width="24" height="24" rx="5" fill="#7f56d9"/>
+  <g stroke="#ffffff" stroke-width="2"><line x1="50" y1="87" x2="62" y2="87"/><line x1="50" y1="92" x2="62" y2="92"/><line x1="50" y1="97" x2="62" y2="97"/></g>
+  <text x="78" y="98" font-size="18" fill="#181818">Dog Breeds</text>
+
+  <!-- Search box and checkbox -->
+  <rect x="44" y="118" width="460" height="32" rx="4" fill="#ffffff" stroke="#c9c9c9"/>
+  <circle cx="61" cy="132" r="5.5" fill="none" stroke="#747474" stroke-width="1.6"/>
+  <line x1="65" y1="136" x2="70" y2="141" stroke="#747474" stroke-width="1.6" stroke-linecap="round"/>
+  <text x="80" y="139" font-size="13" fill="#747474">Filter this page by breed name</text>
+  <use href="#box" x="524" y="127" width="14" height="14"/>
+  <text x="546" y="139" font-size="13" fill="#181818">Search all breeds</text>
+
+  <!-- Total and bulk buttons -->
+  <text x="44" y="181" font-size="12" fill="#5c5c5c">283 breeds available from the Dog API</text>
+  <rect x="664" y="162" width="150" height="28" rx="14" fill="#f3f3f3" stroke="#c9c9c9"/>
+  <text x="739" y="181" font-size="12" fill="#939393" text-anchor="middle">+  Create selected (0)</text>
+  <rect x="824" y="162" width="136" height="28" rx="14" fill="#f3f3f3" stroke="#c9c9c9"/>
+  <text x="892" y="181" font-size="12" fill="#939393" text-anchor="middle">Delete selected (0)</text>
+
+  <!-- Table: header -->
+  <rect x="44" y="204" width="916" height="270" fill="#ffffff" stroke="#e5e5e5"/>
+  <rect x="44" y="204" width="916" height="38" fill="#f3f3f3" stroke="#e5e5e5"/>
+  <g font-size="10.5" fill="#444444">
+    <use href="#box" x="55" y="216" width="14" height="14"/>
+    <text x="88" y="227">Breed Name</text>
+    <polyline points="152,229 156,222 160,229" fill="none" stroke="#444444" stroke-width="1.4"/>
+    <text x="238" y="227">Description</text>
+    <text x="503" y="220" text-anchor="middle">Average Lifespan</text><text x="503" y="234" text-anchor="middle">(years)</text>
+    <text x="589" y="220" text-anchor="middle">Male Average</text><text x="589" y="234" text-anchor="middle">Weight (kg)</text>
+    <text x="676" y="220" text-anchor="middle">Female Average</text><text x="676" y="234" text-anchor="middle">Weight (kg)</text>
+    <text x="763" y="227" text-anchor="middle">Hypoallergenic</text>
+    <text x="810" y="227">Origin</text>
+    <text x="896" y="227" text-anchor="middle">In org</text>
+  </g>
+
+  <!-- Table: rows (the first rows of page 1, A to Z) -->
+  <g font-size="11" fill="#181818">
+    <!-- Affenpinscher -->
+    <use href="#box" x="55" y="263" width="14" height="14"/>
+    <text x="88" y="275" font-size="12" font-weight="bold">Affenpinscher</text>
+    <text x="238" y="258">The Affenpinscher is a small and playful</text>
+    <text x="238" y="272">breed of dog that was originally bred in</text>
+    <text x="238" y="286">Germany for hunting small game. They…</text>
+    <text x="503" y="275" text-anchor="middle">15</text>
+    <text x="589" y="275" text-anchor="middle">5.0</text>
+    <text x="676" y="275" text-anchor="middle">5.0</text>
+    <use href="#tick" x="756" y="264" width="14" height="12"/>
+    <text x="810" y="275">Germany</text>
+    <use href="#tick" x="889" y="264" width="14" height="12"/>
+    <use href="#menu" x="930" y="261" width="20" height="20"/>
+    <line x1="44" y1="300" x2="960" y2="300" stroke="#e5e5e5"/>
+
+    <!-- Afghan Hound -->
+    <use href="#box" x="55" y="321" width="14" height="14"/>
+    <text x="88" y="333" font-size="12" font-weight="bold">Afghan Hound</text>
+    <text x="238" y="316">The Afghan Hound is a large and elegant</text>
+    <text x="238" y="330">breed of dog that was originally bred in</text>
+    <text x="238" y="344">Afghanistan for hunting small game…</text>
+    <text x="503" y="333" text-anchor="middle">13</text>
+    <text x="589" y="333" text-anchor="middle">25.0</text>
+    <text x="676" y="333" text-anchor="middle">22.5</text>
+    <text x="810" y="333">Afghanistan</text>
+    <use href="#tick" x="889" y="322" width="14" height="12"/>
+    <use href="#menu" x="930" y="319" width="20" height="20"/>
+    <line x1="44" y1="358" x2="960" y2="358" stroke="#e5e5e5"/>
+
+    <!-- Airedale Terrier -->
+    <use href="#box" x="55" y="379" width="14" height="14"/>
+    <text x="88" y="391" font-size="12" font-weight="bold">Airedale Terrier</text>
+    <text x="238" y="374">The Airedale Terrier is a large and</text>
+    <text x="238" y="388">powerful breed of dog that was originally</text>
+    <text x="238" y="402">bred in England for hunting small game…</text>
+    <text x="503" y="391" text-anchor="middle">13</text>
+    <text x="589" y="391" text-anchor="middle">21.5</text>
+    <text x="676" y="391" text-anchor="middle">19.0</text>
+    <text x="810" y="391">England</text>
+    <use href="#tick" x="889" y="380" width="14" height="12"/>
+    <use href="#menu" x="930" y="377" width="20" height="20"/>
+    <line x1="44" y1="416" x2="960" y2="416" stroke="#e5e5e5"/>
+
+    <!-- Alaskan Malamute: not in the org yet -->
+    <use href="#box" x="55" y="437" width="14" height="14"/>
+    <text x="88" y="449" font-size="12" font-weight="bold">Alaskan Malamute</text>
+    <text x="238" y="432">The Alaskan Malamute is a large and</text>
+    <text x="238" y="446">powerful sled dog from Alaska. They are</text>
+    <text x="238" y="460">strong and hardworking, yet friendly…</text>
+    <text x="503" y="449" text-anchor="middle">12</text>
+    <text x="589" y="449" text-anchor="middle">36.5</text>
+    <text x="676" y="449" text-anchor="middle">35.0</text>
+    <text x="810" y="449">United States</text>
+    <use href="#menu" x="930" y="435" width="20" height="20"/>
+  </g>
+
+  <!-- Card footer: pagination -->
+  <line x1="24" y1="490" x2="976" y2="490" stroke="#e5e5e5"/>
+  <rect x="330" y="516" width="104" height="32" rx="16" fill="#f3f3f3" stroke="#c9c9c9"/>
+  <polyline points="352,526 346,532 352,538" fill="none" stroke="#939393" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="392" y="537" font-size="13" fill="#939393" text-anchor="middle">Previous</text>
+  <text x="450" y="537" font-size="13" fill="#444444">Page</text>
+  <rect x="486" y="516" width="44" height="32" rx="4" fill="#ffffff" stroke="#c9c9c9"/>
+  <text x="498" y="537" font-size="13" fill="#181818">1</text>
+  <text x="540" y="537" font-size="13" fill="#444444">of 29</text>
+  <rect x="590" y="516" width="84" height="32" rx="16" fill="#ffffff" stroke="#c9c9c9"/>
+  <text x="624" y="537" font-size="13" fill="#0b5cab" text-anchor="middle">Next</text>
+  <polyline points="652,526 658,532 652,538" fill="none" stroke="#0b5cab" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Component outlines and labels -->
+  <rect x="16" y="56" width="968" height="530" rx="14" fill="none" stroke="#0176d3" stroke-width="2" stroke-dasharray="8 5"/>
+  <rect x="770" y="47" width="206" height="20" rx="4" fill="#0176d3"/>
+  <text x="873" y="61" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="bold">c-dog-breed-explorer: the page</text>
+
+  <rect x="38" y="198" width="928" height="282" rx="6" fill="none" stroke="#2e844a" stroke-width="2" stroke-dasharray="8 5"/>
+  <rect x="826" y="470" width="140" height="20" rx="4" fill="#2e844a"/>
+  <text x="896" y="484" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="bold">c-dog-breed-table</text>
+
+  <rect x="30" y="498" width="940" height="70" rx="6" fill="none" stroke="#dd7a01" stroke-width="2" stroke-dasharray="8 5"/>
+  <rect x="790" y="538" width="172" height="20" rx="4" fill="#dd7a01"/>
+  <text x="876" y="552" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="bold">c-dog-breed-pagination</text>
+</svg>
