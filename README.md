@@ -71,6 +71,9 @@ The analyzer reports no violations. Prettier and ESLint run on every commit thro
 
 ## How it is built
 
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the architecture in depth, with diagrams of every flow from the
+click to the database and back. In short:
+
 ```
 Browser                                   Salesforce (Apex)                       Outside
 dogBreedExplorer ── getBreedPage ───────▶ DogBreedController ──▶ DogBreedPageLoader ──▶ DogApiClient ──▶ Dog API

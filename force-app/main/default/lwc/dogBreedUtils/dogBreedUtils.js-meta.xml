@@ -2,6 +2,5 @@
 <LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
   <apiVersion>68.0</apiVersion>
   <isExposed>false</isExposed>
-  <description
-  >Previous and Next buttons with the current page position, used as the footer of the Dog Breeds Explorer.</description>
+  <description>Shared helpers of the Dog Breeds components: readable error messages and toasts.</description>
 </LightningComponentBundle>
