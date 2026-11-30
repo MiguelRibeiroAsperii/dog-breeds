@@ -27,19 +27,34 @@
           ></lightning-button>
         </div>
 
-        <!-- The search box, shown once there are rows to search. Pressing Enter (the "commit" event) searches all the
-           breeds of the Dog API by breed name, and the table shows the matches. The clear button
-           ends the search. No value is bound to it, so what the user types is never rewritten while typing -->
-        <lightning-input
-          lwc:if={showSearch}
-          class="slds-size_1-of-1 slds-medium-size_1-of-2 slds-var-m-bottom_small"
-          type="search"
-          label="Search all breeds"
-          variant="label-hidden"
-          placeholder="Search all breeds by name, then press Enter"
-          oncommit={handleSearchCommit}
-          onchange={handleSearchChange}
-        ></lightning-input>
+        <!-- The search by breed name, shown once there are rows to search. By default the box filters the rows of the
+           page on screen as the user types, as the assignment asks. With "Search all breeds" ticked, pressing Enter
+           (the "commit" event) searches all the breeds of the Dog API instead, and the table shows the matches page
+           by page. The clear button empties the box and ends either kind of search -->
+        <div lwc:if={showSearch} class="slds-grid slds-wrap slds-grid_vertical-align-center slds-var-m-bottom_small">
+          <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2 slds-var-p-right_medium">
+            <lightning-input
+              class="search-box"
+              type="search"
+              label={searchPlaceholder}
+              variant="label-hidden"
+              placeholder={searchPlaceholder}
+              value={searchText}
+              oncommit={handleSearchCommit}
+              onchange={handleSearchChange}
+            ></lightning-input>
+          </div>
+          <div class="slds-col slds-grow-none slds-var-p-vertical_xx-small">
+            <lightning-input
+              class="search-scope"
+              type="checkbox"
+              label="Search all breeds"
+              checked={searchAllBreeds}
+              disabled={isLoading}
+              onchange={handleSearchScopeChange}
+            ></lightning-input>
+          </div>
+        </div>
 
         <!-- The line above the table: the total on the left, the buttons that act on the ticked rows on the right. The
            labels of the buttons carry the number of breeds a click will create or delete -->
@@ -69,7 +84,8 @@
           </div>
         </div>
 
-        <!-- The table, our own extension of lightning-datatable (see dogBreedTable): key-field tells it which property
+        <!-- The table, our own extension of lightning-datatable (see dogBreedTable): data is the rows of the page less
+           the ones the page filter hides, key-field tells it which property
            identifies a row, and the checkbox column lets the user tick rows; selected-rows is the list of ticked rows
            (it is emptied when a new page loads) and rowselection reports a change. sorted-by and sorted-direction draw
            the arrow in the header, and the sort event tells this component which header the user clicked. The rowaction
@@ -77,7 +93,7 @@
            column, so the description column can take all the width the other columns leave on a wide screen -->
         <c-dog-breed-table
           key-field="externalId"
-          data={rows}
+          data={visibleRows}
           columns={columns}
           selected-rows={selectedIds}
           wrap-text-max-lines="3"
@@ -89,8 +105,8 @@
           onrowselection={handleRowSelection}
         ></c-dog-breed-table>
 
-        <!-- Shown when a request finished without errors but returned no breeds: nothing to list, or no breed matches
-             the search -->
+        <!-- Shown when a request finished without errors but there is no breed to show: nothing to list, or no breed
+             matches the search or the page filter -->
         <p lwc:if={hasNoRows} class="slds-var-p-vertical_medium slds-text-align_center">{emptyText}</p>
       </div>
 

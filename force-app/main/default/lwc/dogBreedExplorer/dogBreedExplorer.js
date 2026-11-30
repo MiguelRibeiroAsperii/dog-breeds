@@ -3,8 +3,8 @@ import { LightningElement } from "lwc";
 import { NavigationMixin } from "lightning/navigation";
 // A ready-made confirmation dialog (OK / Cancel), used before a record is deleted
 import LightningConfirm from "lightning/confirm";
-// Helpers shared with the other Dog Breeds components: readable error text and toasts
-import { getErrorMessage, showToast } from "c/dogBreedUtils";
+// Helpers shared with the other Dog Breeds components: readable error text, toasts and the search rule
+import { getErrorMessage, matchesSearch, showToast } from "c/dogBreedUtils";
 // The Apex method that returns one page of breeds with the org status of each; called with await, not @wire,
 // because the method is not cacheable
 import getBreedPage from "@salesforce/apex/DogBreedController.getBreedPage";
@@ -12,6 +12,8 @@ import getBreedPage from "@salesforce/apex/DogBreedController.getBreedPage";
 // how many rows worked and why the others failed
 import createBreeds from "@salesforce/apex/DogBreedController.createBreeds";
 import deleteBreeds from "@salesforce/apex/DogBreedController.deleteBreeds";
+// The Dog Breed object, imported rather than typed as text so Salesforce knows this component depends on it
+import DOG_BREED_OBJECT from "@salesforce/schema/Dog_Breed__c";
 
 // Centers a column: the table applies this to the header and to every cell of the column
 const CENTERED = { alignment: "center" };
@@ -120,8 +122,11 @@ function toBreedPayload(row) {
 export default class DogBreedExplorer extends NavigationMixin(LightningElement) {
   // The columns the table shows
   columns = COLUMNS;
-  // The rows the table shows: the current page of breeds
+  // The current page of breeds, as Apex sent it
   rows = [];
+  // The rows the table shows: the rows of the page, less the ones the page filter hides. Worked out by
+  // updateVisibleRows whenever the rows, the search text or the kind of search change.
+  visibleRows = [];
   // How many breeds the Dog API has in total
   totalRecords = 0;
   // The page number the table shows; the footer buttons work from it
@@ -133,11 +138,16 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
   sortedBy = "name";
   // The sort direction: "asc" (A to Z) or "desc" (Z to A). Apex sorts the whole list, not just this page.
   sortDirection = "asc";
-  // The search text that is applied, without the spaces around it; empty means no search. Apex looks for it in the
-  // names of all the breeds, not only of this page, and the table shows the matches page by page.
+  // The text in the search box, as typed. While "Search all breeds" is off, it filters the rows of the page on screen.
+  searchText = "";
+  // True when the box searches all the breeds of the Dog API (on Enter) instead of filtering the page on screen
+  searchAllBreeds = false;
+  // The search of all the breeds that is applied, without the spaces around it; empty means none. Apex looks for it
+  // in the names of all the breeds, not only of this page, and the table shows the matches page by page.
   searchTerm = "";
-  // The ids (externalId) of the rows the user ticked in the table. Only rows of the current page can be ticked: the
-  // selection is emptied whenever a page is loaded, so it never refers to rows that are no longer on screen.
+  // The ids (externalId) of the rows the user ticked in the table. Only rows on screen can be ticked: the selection
+  // is emptied whenever a page is loaded, and a row the page filter hides is unticked, so it never refers to rows
+  // the user cannot see.
   selectedIds = [];
   // True while a request is running; drives the spinner
   isLoading = false;
@@ -184,6 +194,8 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
       this.rows = page.breeds.map((breed) => ({ ...breed, inOrg: Boolean(breed.recordId) }));
       // The new page has new rows, so whatever was ticked before no longer applies
       this.selectedIds = [];
+      // The page filter, if there is one, applies to the new rows too
+      this.updateVisibleRows();
       this.totalRecords = page.totalRecords;
       // Remember the position only now: a failed request leaves the footer matching the rows still on screen.
       // If the API sent no paging block, fall back to the page we asked for.
@@ -207,33 +219,63 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
     }
   }
 
-  // True when the table has at least one row to show
+  // Works out the rows the table shows: all the rows of the page, or only those whose name matches the page filter.
+  // A ticked row that the filter hides is unticked, so the buttons above the table never act on a row the user
+  // cannot see.
+  updateVisibleRows() {
+    this.visibleRows = this.isFilteringPage
+      ? this.rows.filter((row) => matchesSearch(row.name, this.searchText))
+      : this.rows;
+    const visibleIds = new Set(this.visibleRows.map((row) => row.externalId));
+    if (this.selectedIds.some((id) => !visibleIds.has(id))) {
+      this.selectedIds = this.selectedIds.filter((id) => visibleIds.has(id));
+    }
+  }
+
+  // True when the page has at least one row, whether the page filter shows it or not
   get hasRows() {
     return this.rows.length > 0;
   }
 
-  // True when a request finished without an error and there is nothing to show
+  // True when a request finished without an error and the table has nothing to show
   get hasNoRows() {
-    return !this.isLoading && !this.errorMessage && !this.hasRows;
+    return !this.isLoading && !this.errorMessage && this.visibleRows.length === 0;
   }
 
-  // True while a search text is applied
+  // True while a search of all the breeds is applied
   get isSearching() {
     return this.searchTerm !== "";
   }
 
+  // True while the search box filters the rows of the page on screen
+  get isFilteringPage() {
+    return !this.searchAllBreeds && this.searchText.trim() !== "";
+  }
+
+  // What the search box offers, which depends on where it looks; it is also the label read by screen readers
+  get searchPlaceholder() {
+    return this.searchAllBreeds ? "Search all breeds by name, then press Enter" : "Filter this page by breed name";
+  }
+
   // The line above the table. Without a search it tells how many breeds the Dog API has (nothing until the first
-  // answer arrives); with a search it tells how many breeds match.
+  // answer arrives); with a search of all the breeds it tells how many breeds match; with the page filter it tells
+  // how many breeds of the page match.
   get totalText() {
     if (this.isSearching) {
       const verb = this.totalRecords === 1 ? "matches" : "match";
       return `${countBreeds(this.totalRecords)} ${verb} "${this.searchTerm}"`;
     }
+    if (this.isFilteringPage) {
+      return `${this.visibleRows.length} of ${countBreeds(this.rows.length)} on this page match "${this.searchText.trim()}"`;
+    }
     return this.totalRecords ? `${this.totalRecords} breeds available from the Dog API` : "";
   }
 
-  // What the table area says when the answer has no breeds
+  // What the table area says when there is no breed to show
   get emptyText() {
+    if (this.isFilteringPage) {
+      return "No breed on this page matches your search. Try another page, or tick Search all breeds.";
+    }
     return this.isSearching
       ? "No breed matches your search. Clear the search to see all breeds."
       : "No breeds to show.";
@@ -245,9 +287,9 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
     return this.hasRows || this.isSearching;
   }
 
-  // The ticked rows, as row objects of the current page
+  // The ticked rows, as row objects of the rows on screen
   get selectedRows() {
-    return this.rows.filter((row) => this.selectedIds.includes(row.externalId));
+    return this.visibleRows.filter((row) => this.selectedIds.includes(row.externalId));
   }
 
   // Ticked breeds that are not in the org yet: these are the ones "Create selected" creates
@@ -309,33 +351,52 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
     this.selectedIds = event.detail.selectedRows.map((row) => row.externalId);
   }
 
-  // The user pressed Enter in the search box or its clear button. The search runs in Apex over all the breeds, which
-  // takes a moment, so it starts on this deliberate action and not on every key. It always starts from page 1 of
-  // the matches.
-  async handleSearchCommit(event) {
-    const input = event.target;
-    const newTerm = input.value.trim();
-    // Pressing Enter again on the same text would only repeat the same request
-    if (newTerm === this.searchTerm) {
-      return;
-    }
-    const previousTerm = this.searchTerm;
-    this.searchTerm = newTerm;
-
-    // If the request fails, the rows on screen still belong to the old search, so the search goes back to match them
-    const succeeded = await this.loadPage(1);
-    if (!succeeded) {
-      this.searchTerm = previousTerm;
-      input.value = previousTerm;
+  // The user changed the text of the search box: a key, or the clear button. The page filter follows every key, as it
+  // needs no request. A search of all the breeds waits for Enter, except that emptying the box ends it at once.
+  handleSearchChange(event) {
+    this.searchText = event.target.value ?? "";
+    if (!this.searchAllBreeds) {
+      this.updateVisibleRows();
+    } else if (this.searchText.trim() === "") {
+      this.applySearch("");
     }
   }
 
-  // The user changed the text of the search box. Only emptying the box matters here: it ends the search at once, as
-  // the clear button does; any other text waits for Enter.
-  handleSearchChange(event) {
-    if (event.target.value === "" && this.isSearching) {
-      this.handleSearchCommit(event);
+  // The user pressed Enter in the search box, or its clear button. Only a search of all the breeds starts here: it
+  // runs in Apex over the whole list, which takes a moment, so it waits for this deliberate action.
+  handleSearchCommit(event) {
+    if (this.searchAllBreeds) {
+      this.applySearch(event.target.value.trim());
     }
+  }
+
+  // The user ticked or unticked "Search all breeds". Ticking it searches all the breeds for the words already in the
+  // box, if any; unticking it ends that search, and the box filters the page on screen again.
+  async handleSearchScopeChange(event) {
+    const searchAll = event.target.checked;
+    this.searchAllBreeds = searchAll;
+    const succeeded = await this.applySearch(searchAll ? this.searchText.trim() : "");
+    // If the request failed, the rows on screen still belong to the search before, so the box goes back to match them
+    if (!succeeded) {
+      this.searchAllBreeds = !searchAll;
+    }
+    this.updateVisibleRows();
+  }
+
+  // Applies a search of all the breeds (an empty text ends it) and loads page 1 of its result. Resolves to false when
+  // the request failed: the rows on screen still belong to the search before, so that one is put back.
+  async applySearch(newTerm) {
+    // The same search again would only repeat the same request
+    if (newTerm === this.searchTerm) {
+      return true;
+    }
+    const previousTerm = this.searchTerm;
+    this.searchTerm = newTerm;
+    const succeeded = await this.loadPage(1);
+    if (!succeeded) {
+      this.searchTerm = previousTerm;
+    }
+    return succeeded;
   }
 
   // The "Create selected" button: creates every ticked breed that is not in the org yet
@@ -422,7 +483,7 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
   navigateToRecord(recordId) {
     this[NavigationMixin.Navigate]({
       type: "standard__recordPage",
-      attributes: { recordId, objectApiName: "Dog_Breed__c", actionName: "view" }
+      attributes: { recordId, objectApiName: DOG_BREED_OBJECT.objectApiName, actionName: "view" }
     });
   }
 

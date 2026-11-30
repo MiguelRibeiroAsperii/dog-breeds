@@ -1,7 +1,7 @@
 /**
  * @description Tests for DogBreedController. The controller only passes the work on, so these tests check that the
  * pieces are connected: the page comes back in the chosen order with the "In org" information filled in, and the
- * create, delete and lookup methods reach the records class. The detailed behaviour is tested next to each class
+ * create and delete methods reach the records class. The detailed behaviour is tested next to each class
  * (DogApiClientTest, DogBreedPageLoaderTest, DogBreedRepositoryTest). The callout is never real: a fake Dog API
  * answers.
  */
@@ -125,24 +125,6 @@ private class DogBreedControllerTest {
     }
 
     Assert.areEqual('You do not have permission to read Dog Breed records.', message);
-  }
-
-  /**
-   * @description Scenario: of the API ids asked for, only the ones that already exist come back, and a missing list
-   * counts as an empty one.
-   */
-  @IsTest
-  static void getExistingRecordIdsReturnsOnlyBreedsThatExist() {
-    System.runAs(DogBreedTestSupport.manager()) {
-      Dog_Breed__c akita = new Dog_Breed__c(Name = 'Akita', External_Id__c = 'api-1');
-      insert akita;
-
-      Map<String, Id> found = DogBreedController.getExistingRecordIds(new List<String>{ 'api-1', 'api-3' });
-
-      Assert.areEqual(1, found.size());
-      Assert.areEqual(akita.Id, found.get('api-1'));
-      Assert.isTrue(DogBreedController.getExistingRecordIds(null).isEmpty(), 'A missing list gives an empty result');
-    }
   }
 
   /**

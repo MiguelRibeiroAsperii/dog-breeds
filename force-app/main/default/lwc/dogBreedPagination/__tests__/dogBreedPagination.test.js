@@ -136,6 +136,49 @@ describe("c-dog-breed-pagination", () => {
     expect(element.shadowRoot.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it("keeps what the user typed while the message comes and goes", async () => {
+    const element = createFooter({ currentPage: 1, lastPage: 29 });
+    const input = getPageInput(element);
+
+    // The message appears: the wrong number stays in the field, so the user can see and fix it
+    pressKey(input, "99", "Enter");
+    await flushPromises();
+    expect(input.value).toBe("99");
+
+    // The message goes away on the next key: the number being typed must not be replaced
+    pressKey(input, "9", "Backspace");
+    await flushPromises();
+    expect(input.value).toBe("9");
+  });
+
+  it("puts the current page back after a request that did not change the page", async () => {
+    const element = createFooter({ currentPage: 1, lastPage: 29 });
+    const input = getPageInput(element);
+    pressKey(input, "21", "Enter");
+
+    // The parent starts loading page 21, and the request fails: the page on screen is still 1
+    element.isLoading = true;
+    await flushPromises();
+    element.isLoading = false;
+    await flushPromises();
+
+    expect(input.value).toBe(1);
+  });
+
+  it("shows the new page after a request that changed it", async () => {
+    const element = createFooter({ currentPage: 1, lastPage: 29 });
+    const input = getPageInput(element);
+    pressKey(input, "21", "Enter");
+
+    element.isLoading = true;
+    await flushPromises();
+    element.currentPage = 21;
+    element.isLoading = false;
+    await flushPromises();
+
+    expect(input.value).toBe(21);
+  });
+
   it("puts the current page back when the field loses focus", () => {
     const element = createFooter({ currentPage: 7, lastPage: 29 });
     const input = getPageInput(element);

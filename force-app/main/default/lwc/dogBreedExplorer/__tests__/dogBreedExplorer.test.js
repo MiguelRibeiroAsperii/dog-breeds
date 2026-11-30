@@ -64,7 +64,8 @@ async function createExplorer() {
 // The parts of the component the tests look at or poke
 const getTable = (element) => element.shadowRoot.querySelector("c-dog-breed-table");
 const getFooter = (element) => element.shadowRoot.querySelector("c-dog-breed-pagination");
-const getSearch = (element) => element.shadowRoot.querySelector("lightning-input");
+const getSearch = (element) => element.shadowRoot.querySelector("lightning-input.search-box");
+const getScope = (element) => element.shadowRoot.querySelector("lightning-input.search-scope");
 const getButton = (element, labelStart) =>
   [...element.shadowRoot.querySelectorAll("lightning-button")].find((button) => button.label.startsWith(labelStart));
 
@@ -80,13 +81,34 @@ function pickRowAction(element, name, row) {
   getTable(element).dispatchEvent(new CustomEvent("rowaction", { detail: { action: { name }, row } }));
 }
 
-// Types a search and presses Enter
-async function search(element, text) {
+// Types text in the search box, as the user does key by key: the box reports the change
+async function type(element, text) {
   const input = getSearch(element);
   input.value = text;
-  input.dispatchEvent(new CustomEvent("commit"));
+  input.dispatchEvent(new CustomEvent("change"));
   await flushPromises();
 }
+
+// Ticks or unticks "Search all breeds"
+async function setSearchAllBreeds(element, checked) {
+  const scope = getScope(element);
+  scope.checked = checked;
+  scope.dispatchEvent(new CustomEvent("change"));
+  await flushPromises();
+}
+
+// Searches all the breeds: ticks "Search all breeds" if needed, types the text and presses Enter
+async function searchAllBreeds(element, text) {
+  if (!getScope(element).checked) {
+    await setSearchAllBreeds(element, true);
+  }
+  await type(element, text);
+  getSearch(element).dispatchEvent(new CustomEvent("commit"));
+  await flushPromises();
+}
+
+// The names of the rows the table shows
+const shownNames = (element) => getTable(element).data.map((row) => row.name);
 
 describe("c-dog-breed-explorer", () => {
   beforeEach(() => {
@@ -202,7 +224,7 @@ describe("c-dog-breed-explorer", () => {
 
     it("loads the page the footer asks for, keeping the sort and the search", async () => {
       const element = await createExplorer();
-      await search(element, "retr");
+      await searchAllBreeds(element, "retr");
 
       getFooter(element).dispatchEvent(new CustomEvent("gotopage", { detail: 2 }));
       await flushPromises();
@@ -211,23 +233,110 @@ describe("c-dog-breed-explorer", () => {
     });
   });
 
-  describe("search", () => {
+  describe("filter of the page on screen (bonus 2, the default)", () => {
+    it("filters the rows of the page as the user types, without calling Apex", async () => {
+      const element = await createExplorer();
+      getBreedPage.mockClear();
+
+      await type(element, "  AKI ");
+
+      expect(shownNames(element)).toEqual(["Akita"]);
+      expect(getBreedPage).not.toHaveBeenCalled();
+      expect(element.shadowRoot.textContent).toContain('1 of 2 breeds on this page match "AKI"');
+    });
+
+    it("does not call Apex when Enter is pressed", async () => {
+      const element = await createExplorer();
+      getBreedPage.mockClear();
+
+      await type(element, "aki");
+      getSearch(element).dispatchEvent(new CustomEvent("commit"));
+      await flushPromises();
+
+      expect(getBreedPage).not.toHaveBeenCalled();
+    });
+
+    it("shows every row of the page again when the box is emptied", async () => {
+      const element = await createExplorer();
+      await type(element, "aki");
+
+      await type(element, "");
+
+      expect(shownNames(element)).toEqual(["Akita", "Beagle"]);
+      expect(element.shadowRoot.textContent).toContain("25 breeds available from the Dog API");
+    });
+
+    it("keeps the footer and says so when no breed of the page matches", async () => {
+      const element = await createExplorer();
+
+      await type(element, "zzz");
+
+      expect(shownNames(element)).toEqual([]);
+      expect(getFooter(element)).not.toBeNull();
+      expect(element.shadowRoot.textContent).toContain("No breed on this page matches your search.");
+    });
+
+    it("filters the next page with the same text", async () => {
+      const element = await createExplorer();
+      await type(element, "collie");
+      getBreedPage.mockResolvedValueOnce(page([breed("Border Collie"), breed("Boxer")], { currentPage: 2 }));
+
+      getFooter(element).dispatchEvent(new CustomEvent("gotopage", { detail: 2 }));
+      await flushPromises();
+
+      // The filter is not sent to Apex: it only ever looks at the page on screen
+      expect(getBreedPage).toHaveBeenLastCalledWith({ pageNumber: 2, sortDirection: "asc", searchTerm: "" });
+      expect(shownNames(element)).toEqual(["Border Collie"]);
+    });
+
+    it("unticks a row the filter hides, so the buttons never act on a row the user cannot see", async () => {
+      const element = await createExplorer();
+      const rows = getTable(element).data;
+      getTable(element).dispatchEvent(new CustomEvent("rowselection", { detail: { selectedRows: rows } }));
+      await flushPromises();
+      expect(getButton(element, "Create selected").label).toBe("Create selected (1)");
+
+      // Beagle, the breed that can be created, is hidden
+      await type(element, "aki");
+      expect(getButton(element, "Create selected").label).toBe("Create selected (0)");
+      expect(getButton(element, "Delete selected").label).toBe("Delete selected (1)");
+
+      // It stays unticked when it is shown again
+      await type(element, "");
+      expect(getButton(element, "Create selected").label).toBe("Create selected (0)");
+    });
+  });
+
+  describe("search of all the breeds (bonus 2, with Search all breeds ticked)", () => {
     it("searches all breeds from page 1 with the trimmed text and tells how many match", async () => {
       const element = await createExplorer();
       getBreedPage.mockResolvedValueOnce(page([breed("Golden Retriever")], { lastPage: 1, totalRecords: 1 }));
 
-      await search(element, "  gold retr ");
+      await searchAllBreeds(element, "  gold retr ");
 
       expect(getBreedPage).toHaveBeenLastCalledWith({ pageNumber: 1, sortDirection: "asc", searchTerm: "gold retr" });
+      expect(shownNames(element)).toEqual(["Golden Retriever"]);
       expect(element.shadowRoot.textContent).toContain('1 breed matches "gold retr"');
+    });
+
+    it("waits for Enter while the text is being typed", async () => {
+      const element = await createExplorer();
+      await setSearchAllBreeds(element, true);
+      getBreedPage.mockClear();
+
+      await type(element, "ak");
+
+      expect(getBreedPage).not.toHaveBeenCalled();
+      // The rows of the page are not filtered either: the search applies on Enter
+      expect(shownNames(element)).toEqual(["Akita", "Beagle"]);
     });
 
     it("does not repeat the request when the same text is searched again", async () => {
       const element = await createExplorer();
-      await search(element, "akita");
+      await searchAllBreeds(element, "akita");
       getBreedPage.mockClear();
 
-      await search(element, "akita");
+      await searchAllBreeds(element, "akita");
 
       expect(getBreedPage).not.toHaveBeenCalled();
     });
@@ -236,46 +345,72 @@ describe("c-dog-breed-explorer", () => {
       const element = await createExplorer();
       getBreedPage.mockResolvedValueOnce(page([], { lastPage: 1, totalRecords: 0 }));
 
-      await search(element, "zzz");
+      await searchAllBreeds(element, "zzz");
 
       expect(getSearch(element)).not.toBeNull();
       expect(element.shadowRoot.textContent).toContain("No breed matches your search.");
     });
 
-    it("goes back to the previous search when the new one fails", async () => {
+    it("keeps the previous search when the new one fails, and the typed text so Enter can retry it", async () => {
       const element = await createExplorer();
+      await setSearchAllBreeds(element, true);
       getBreedPage.mockRejectedValueOnce({ body: { message: "Down." } });
 
-      await search(element, "akita");
+      await searchAllBreeds(element, "akita");
 
-      // The text of the failed search is not applied: the total line shows the situation of the rows on screen
+      // The total line shows the situation of the rows on screen, which still belong to no search
       expect(element.shadowRoot.textContent).toContain("25 breeds available from the Dog API");
-      expect(getSearch(element).value).toBe("");
+      expect(getSearch(element).value).toBe("akita");
+
+      getSearch(element).dispatchEvent(new CustomEvent("commit"));
+      await flushPromises();
+      expect(getBreedPage).toHaveBeenLastCalledWith({ pageNumber: 1, sortDirection: "asc", searchTerm: "akita" });
     });
 
     it("ends the search when the box is emptied", async () => {
       const element = await createExplorer();
-      await search(element, "akita");
+      await searchAllBreeds(element, "akita");
       getBreedPage.mockClear();
 
-      const input = getSearch(element);
-      input.value = "";
-      input.dispatchEvent(new CustomEvent("change"));
-      await flushPromises();
+      await type(element, "");
 
       expect(getBreedPage).toHaveBeenCalledWith({ pageNumber: 1, sortDirection: "asc", searchTerm: "" });
     });
 
-    it("waits for Enter while the text is being typed", async () => {
+    it("searches the words already typed as soon as it is ticked", async () => {
       const element = await createExplorer();
+      await type(element, "beag");
+      getBreedPage.mockClear();
+      getBreedPage.mockResolvedValueOnce(page([breed("Beagle"), breed("Beagle Harrier")], { totalRecords: 2 }));
+
+      await setSearchAllBreeds(element, true);
+
+      expect(getBreedPage).toHaveBeenCalledWith({ pageNumber: 1, sortDirection: "asc", searchTerm: "beag" });
+      expect(shownNames(element)).toEqual(["Beagle", "Beagle Harrier"]);
+    });
+
+    it("ends the search when it is unticked, and the box filters the page again", async () => {
+      const element = await createExplorer();
+      await searchAllBreeds(element, "aki");
       getBreedPage.mockClear();
 
-      const input = getSearch(element);
-      input.value = "ak";
-      input.dispatchEvent(new CustomEvent("change"));
-      await flushPromises();
+      await setSearchAllBreeds(element, false);
 
-      expect(getBreedPage).not.toHaveBeenCalled();
+      expect(getBreedPage).toHaveBeenCalledWith({ pageNumber: 1, sortDirection: "asc", searchTerm: "" });
+      expect(shownNames(element)).toEqual(["Akita"]);
+      expect(element.shadowRoot.textContent).toContain('1 of 2 breeds on this page match "aki"');
+    });
+
+    it("is unticked again when the search it starts cannot be loaded", async () => {
+      const element = await createExplorer();
+      await type(element, "aki");
+      getBreedPage.mockRejectedValueOnce({ body: { message: "Down." } });
+
+      await setSearchAllBreeds(element, true);
+
+      expect(getScope(element).checked).toBe(false);
+      // Back to the page filter, which still applies to the rows on screen
+      expect(shownNames(element)).toEqual(["Akita"]);
     });
   });
 

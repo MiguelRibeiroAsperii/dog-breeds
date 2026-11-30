@@ -129,17 +129,6 @@ public with sharing class DogBreedController {
   }
 
   /**
-   * @description Finds which of the given Dog API ids already exist as Dog Breed records.
-   * @param externalIds The Dog API ids to look up.
-   * @return A map from Dog API id to Salesforce record id, holding only the ids that exist.
-   */
-  @AuraEnabled
-  public static Map<String, Id> getExistingRecordIds(List<String> externalIds) {
-    // A set drops duplicates and is what the query needs; a missing list counts as an empty one
-    return DogBreedRepository.findExisting(externalIds == null ? new Set<String>() : new Set<String>(externalIds));
-  }
-
-  /**
    * @description Creates Dog Breed records from table rows. A row that fails does not stop the others.
    * @param breeds The rows to create.
    * @return How many rows were created, how many failed, and the reason for each failure.

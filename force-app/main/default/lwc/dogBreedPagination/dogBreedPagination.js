@@ -13,12 +13,20 @@ export default class DogBreedPagination extends LightningElement {
   // The complaint shown under the row when the typed page is not valid; empty when there is nothing to report
   errorMessage = "";
 
-  // Keeps the number field equal to the page on screen. A render happens whenever the loading state changes, so after
-  // a request that failed (the current page did not change) this puts the old number back in the field.
+  // The page and the loading state the field was last put in line with; see renderedCallback
+  syncedPage;
+  wasLoading = false;
+
+  // Puts the number field back in line with the page on screen, but only when that page changed or a request ended.
+  // After a request that failed the page did not change, so this is what removes the number that was typed. Any
+  // other render (the message under the row appearing or going away) leaves alone what the user is typing.
   renderedCallback() {
     const input = this.refs.pageInput;
-    if (input && !this.isLoading && Number(input.value) !== this.currentPage) {
+    const requestEnded = this.wasLoading && !this.isLoading;
+    this.wasLoading = this.isLoading;
+    if (input && (requestEnded || this.syncedPage !== this.currentPage)) {
       input.value = this.currentPage;
+      this.syncedPage = this.currentPage;
     }
   }
 

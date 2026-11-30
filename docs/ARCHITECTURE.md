@@ -56,8 +56,8 @@ Three facts shape the whole design:
 - **Breeds from the API are not stored automatically.** The table shows what the API has; a record exists only when the
   user creates it. The "In org" column compares the two on every page load.
 - **The Dog API can neither sort nor search.** It sends its list from A to Z, one page at a time. Apex therefore builds
-  the Z to A order and the search results itself (see [6.3](#63-sorting-from-z-to-a-inside-apex) and
-  [6.4](#64-searching)).
+  the Z to A order and the search of all breeds itself, and the browser filters the page on screen (see
+  [6.3](#63-sorting-from-z-to-a-inside-apex) and [6.4](#64-searching)).
 
 ---
 
@@ -100,7 +100,8 @@ class, cannot use the Dog API connection and cannot read or change the records (
 | Type                | Name                                     | Role                                                                           |
 | ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------ |
 | Custom object       | `Dog_Breed__c`                           | One record per breed the user saved; fields in [2.3](#23-the-dog-breed-object) |
-| List view           | `Dog_Breed__c.All`                       | The "All" list of the object tab                                               |
+| Page layout         | `Dog_Breed__c-Dog Breed Layout`          | The record page: every field, in three sections                                |
+| List view           | `Dog_Breed__c.All`                       | The "All" list of the object tab, with the breed columns                       |
 | Lightning app       | `Dog_Breeds`                             | The app in the App Launcher with the two tabs; users cannot reorder its tabs   |
 | Content asset       | `dog_breeds_app_icon`                    | The app logo                                                                   |
 | Tab (component)     | `Breed_Explorer`                         | Opens `dogBreedExplorer` as a full page                                        |
@@ -108,7 +109,7 @@ class, cannot use the Dog API connection and cannot read or change the records (
 | LWC                 | `dogBreedExplorer`                       | The page: state, Apex calls, toasts                                            |
 | LWC                 | `dogBreedTable`                          | `lightning-datatable` with one custom column type                              |
 | LWC                 | `dogBreedPagination`                     | The footer: Previous, Next, page field                                         |
-| LWC                 | `dogBreedUtils`                          | Shared functions (error text, toasts); no template                             |
+| LWC                 | `dogBreedUtils`                          | Shared functions (error text, toasts, search rule); no template                |
 | Apex                | `DogBreedController`                     | The only class the browser calls; holds the data classes                       |
 | Apex                | `DogBreedPageLoader`                     | Builds the page asked for: A to Z, Z to A, or search results                   |
 | Apex                | `DogApiClient`                           | Callout to the Dog API and JSON parsing                                        |
@@ -140,6 +141,10 @@ public read/write inside the org.
 The permission set lists six fields. `Name` is a standard field and `External_Id__c` is required, and Salesforce does
 not take field permissions for either: users who can create a record can always fill them.
 
+The page layout is part of the source, so "Navigate to record" opens a record page that shows every field in any org
+the app is deployed to: the name, origin, hypoallergenic flag and Dog API id, then lifespan and weights, then the
+description.
+
 ---
 
 ## 3. The components (LWC)
@@ -153,13 +158,13 @@ What the user sees, from top to bottom, and which component draws each part:
 │ Breed Explorer   (page header drawn by Lightning for the tab)                │
 │ ┌ lightning-card: Dog Breeds ──────────────────────────────────────────────┐ │
 │ │ [!] error banner ............ [Try again]   (after a failed load)        │ │
-│ │ [ Search all breeds by name, then press Enter          ]                 │ │
+│ │ [ Filter this page by breed name            ]  [ ] Search all breeds     │ │
 │ │ 283 breeds available ... [+ Create selected (n)] [Delete selected (n)]   │ │
 │ │ ┌ c-dog-breed-table ───────────────────────────────────────────────────┐ │ │
 │ │ │ [ ] Breed Name ^ | Description     | Lifespan | ... | In org | v     │ │ │
 │ │ │ [ ] Affenpinscher| The Affenpin... |    15    | ... |   ✓    | v     │ │ │
 │ │ └──────────────────────────────────────────────────────────────────────┘ │ │
-│ │ (empty-state text when an answer has no breeds)                          │ │
+│ │ (empty-state text when there is no breed to show)                        │ │
 │ ├ card footer: c-dog-breed-pagination ─────────────────────────────────────┤ │
 │ │              [< Previous]   Page [ 1 ] of 29   [Next >]                  │ │
 │ │              (message when the typed page is not valid)                  │ │
@@ -175,7 +180,7 @@ flowchart LR
   tab["Breed Explorer tab"] --> exp["c-dog-breed-explorer<br/>(the page)"]
   exp -- "contains" --> table["c-dog-breed-table"]
   exp -- "contains, in the card footer" --> footer["c-dog-breed-pagination"]
-  exp -. "imports getErrorMessage, showToast" .-> utils["c/dogBreedUtils"]
+  exp -. "imports getErrorMessage,<br/>showToast, matchesSearch" .-> utils["c/dogBreedUtils"]
   table -. "custom column type<br/>breedDescription" .-> tpl["breedDescription.html<br/>(cell layout)"]
 ```
 
@@ -184,7 +189,7 @@ flowchart LR
 | `dogBreedExplorer`   | All the state of the page              | Yes              | No (only Apex does)     |
 | `dogBreedTable`      | Nothing; it is a datatable with a type | No               | No                      |
 | `dogBreedPagination` | Only its own validation message        | No               | No                      |
-| `dogBreedUtils`      | Nothing; it exports two functions      | No               | No                      |
+| `dogBreedUtils`      | Nothing; it exports three functions    | No               | No                      |
 
 `dogBreedExplorer` is the only exposed component (`lightning__Tab`, `lightning__AppPage`, `lightning__HomePage`); the
 other three are internal (`isExposed` false).
@@ -212,28 +217,36 @@ flowchart LR
 | table → explorer      | `rowaction`            | `action.name`, `row`                      | `handleRowAction`: create, delete or navigate |
 | table → explorer      | `rowselection`         | `selectedRows`                            | `handleRowSelection`: keeps the ticked ids    |
 | footer → explorer     | `gotopage`             | the page number                           | `handleGoToPage`: loads that page             |
-| search box → explorer | `commit`, `change`     | the input's value                         | `handleSearchCommit`, `handleSearchChange`    |
+| search box → explorer | `change`               | the input's value                         | `handleSearchChange`: filters the page        |
+| search box → explorer | `commit`               | the input's value                         | `handleSearchCommit`: searches all breeds     |
+| checkbox → explorer   | `change`               | the box is ticked or not                  | `handleSearchScopeChange`                     |
 | explorer → page       | `lightning__showtoast` | variant, title, message (via `showToast`) | Lightning shows the toast                     |
 
 ### 3.3 The state of the explorer
 
-| Field            | Meaning                                                         | Changed by                                 |
-| ---------------- | --------------------------------------------------------------- | ------------------------------------------ |
-| `rows`           | The breeds on screen, each with an extra `inOrg` flag           | a successful `loadPage`                    |
-| `totalRecords`   | All breeds of the API, or the number of matches during a search | a successful `loadPage`                    |
-| `currentPage`    | The page on screen                                              | a successful `loadPage`                    |
-| `lastPage`       | The last page, for the footer                                   | a successful `loadPage`                    |
-| `sortedBy`       | Always `name` (the only sortable column)                        | `handleSort`                               |
-| `sortDirection`  | `asc` or `desc`                                                 | `handleSort` (put back on failure)         |
-| `searchTerm`     | The applied search, trimmed; empty means no search              | `handleSearchCommit` (put back on failure) |
-| `selectedIds`    | `externalId` of the ticked rows                                 | `handleRowSelection`; emptied by each load |
-| `isLoading`      | A request is running: spinner on, buttons off                   | `loadPage`, `runAction`                    |
-| `errorMessage`   | The text of the error banner; empty when there is no error      | `loadPage`                                 |
-| `requestCounter` | Number of the latest request; older answers are ignored         | `loadPage`                                 |
+| Field             | Meaning                                                           | Changed by                                                       |
+| ----------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `rows`            | The breeds of the page, each with an extra `inOrg` flag           | a successful `loadPage`                                          |
+| `visibleRows`     | The rows the table shows: `rows` less those the page filter hides | `updateVisibleRows`                                              |
+| `totalRecords`    | All breeds of the API, or the number of matches during a search   | a successful `loadPage`                                          |
+| `currentPage`     | The page on screen                                                | a successful `loadPage`                                          |
+| `lastPage`        | The last page, for the footer                                     | a successful `loadPage`                                          |
+| `sortedBy`        | Always `name` (the only sortable column)                          | `handleSort`                                                     |
+| `sortDirection`   | `asc` or `desc`                                                   | `handleSort` (put back on failure)                               |
+| `searchText`      | The text in the search box, as typed                              | `handleSearchChange`                                             |
+| `searchAllBreeds` | "Search all breeds" is ticked: the box searches Apex instead      | `handleSearchScopeChange` (put back on failure)                  |
+| `searchTerm`      | The applied search of all breeds, trimmed; empty means none       | `applySearch` (put back on failure)                              |
+| `selectedIds`     | `externalId` of the ticked rows                                   | `handleRowSelection`; emptied by each load, pruned by the filter |
+| `isLoading`       | A request is running: spinner on, buttons off                     | `loadPage`, `runAction`                                          |
+| `errorMessage`    | The text of the error banner; empty when there is no error        | `loadPage`                                                       |
+| `requestCounter`  | Number of the latest request; older answers are ignored           | `loadPage`                                                       |
 
 Everything else on screen is computed from these fields by getters: `hasRows`, `hasNoRows`, `isSearching`,
-`totalText`, `emptyText`, `showSearch`, `selectedRows`, `rowsToCreate`, `rowsToDelete`, the button labels and the
-disabled flags. Nothing is stored twice, so the screen cannot disagree with itself.
+`isFilteringPage`, `searchPlaceholder`, `totalText`, `emptyText`, `showSearch`, `selectedRows`, `rowsToCreate`,
+`rowsToDelete`, the button labels and the disabled flags. `visibleRows` is the one derived value kept in a field, so
+the table receives the same list on every render instead of a new copy; `updateVisibleRows` is the only place that
+sets it, and it runs whenever the rows, the search text or the kind of search change. It also unticks a row the filter
+hides, so the bulk buttons never act on a row the user cannot see.
 
 The position (`currentPage`, `lastPage`) is updated only after a successful answer. If a request fails, the footer
 still describes the rows that are on screen.
@@ -246,17 +259,21 @@ stateDiagram-v2
   Loading --> Rows: answer with breeds
   Loading --> Empty: answer without breeds
   Loading --> Failed: request failed
-  Rows --> Loading: page, sort, search, or reload after an action
+  Rows --> Loading: page, sort, search of all breeds, or reload after an action
+  Rows --> Filtered: text typed in the box (page filter)
+  Filtered --> Rows: box emptied
+  Filtered --> Loading: page, sort, or reload after an action
   Empty --> Loading: search changed or cleared
   Failed --> Loading: Try again, or any other request
 ```
 
-| State   | Table                      | Search box                                | Footer                  | Message                                                   |
-| ------- | -------------------------- | ----------------------------------------- | ----------------------- | --------------------------------------------------------- |
-| Loading | Covered by the spinner     | Covered by the spinner                    | Disabled                | none                                                      |
-| Rows    | The page                   | Shown                                     | Shown                   | none                                                      |
-| Empty   | No rows                    | Shown only during a search                | Hidden                  | "No breeds to show." or "No breed matches your search..." |
-| Failed  | The rows of before, if any | Shown if there are rows or a search is on | Shown if there are rows | Error banner with Try again, and an error toast           |
+| State    | Table                           | Search box                                | Footer                  | Message                                                        |
+| -------- | ------------------------------- | ----------------------------------------- | ----------------------- | -------------------------------------------------------------- |
+| Loading  | Covered by the spinner          | Covered by the spinner                    | Disabled                | none                                                           |
+| Rows     | The page                        | Shown                                     | Shown                   | none                                                           |
+| Filtered | The rows of the page that match | Shown                                     | Shown                   | "No breed on this page matches your search..." when none match |
+| Empty    | No rows                         | Shown only during a search                | Hidden                  | "No breeds to show." or "No breed matches your search..."      |
+| Failed   | The rows of before, if any      | Shown if there are rows or a search is on | Shown if there are rows | Error banner with Try again, and an error toast                |
 
 ### 3.5 The table columns
 
@@ -286,7 +303,6 @@ classDiagram
   class DogBreedController {
     <<entry point, AuraEnabled>>
     +getBreedPage(pageNumber, sortDirection, searchTerm)$ BreedPage
-    +getExistingRecordIds(externalIds)$ Map
     +createBreeds(breeds)$ ActionResult
     +deleteBreeds(recordIds)$ ActionResult
   }
@@ -327,7 +343,7 @@ classDiagram
   }
 
   DogBreedController ..> DogBreedPageLoader : load
-  DogBreedController ..> DogBreedRepository : markExistingBreeds, findExisting, createBreeds, deleteBreeds
+  DogBreedController ..> DogBreedRepository : markExistingBreeds, createBreeds, deleteBreeds
   DogBreedPageLoader ..> DogApiClient : getPage, getAllBreeds, PAGE_SIZE
   DogBreedPageLoader ..> DogBreedErrors : build
   DogApiClient ..> DogBreedErrors : build
@@ -345,21 +361,20 @@ browser request is one Apex transaction.
 Calls only go downward: browser → controller → loader → API client, and controller → repository. No class calls a
 class above it.
 
-| Caller                                    | Calls                                                                   | When                                       |
-| ----------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
-| `dogBreedExplorer` (browser)              | `DogBreedController.getBreedPage`                                       | Every load of a page                       |
-|                                           | `DogBreedController.createBreeds`                                       | Create record, Create selected             |
-|                                           | `DogBreedController.deleteBreeds`                                       | Delete record, Delete selected             |
-| `DogBreedController.getBreedPage`         | `DogBreedPageLoader.load`, then `DogBreedRepository.markExistingBreeds` | Always, in this order                      |
-| `DogBreedController.getExistingRecordIds` | `DogBreedRepository.findExisting`                                       | Not called by the components               |
-| `DogBreedController.createBreeds`         | `DogBreedRepository.createBreeds`                                       | Always                                     |
-| `DogBreedController.deleteBreeds`         | `DogBreedRepository.deleteBreeds`                                       | Always                                     |
-| `DogBreedPageLoader.load`                 | `DogApiClient.getPage`                                                  | A to Z (once), Z to A (one to three times) |
-|                                           | `DogApiClient.getAllBreeds`                                             | A search                                   |
-| `DogApiClient`                            | the Dog API through `callout:Dog_API`                                   | Every page it reads                        |
-| `DogBreedRepository.markExistingBreeds`   | `DogBreedRepository.findExisting`                                       | Every page load                            |
-| `DogBreedRepository`                      | SOQL, `Database.insert`, `Database.delete`, all in user mode            | Reads and changes                          |
-| loader, API client, repository            | `DogBreedErrors.build`                                                  | Any failure the user must hear about       |
+| Caller                                  | Calls                                                                   | When                                       |
+| --------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
+| `dogBreedExplorer` (browser)            | `DogBreedController.getBreedPage`                                       | Every load of a page                       |
+|                                         | `DogBreedController.createBreeds`                                       | Create record, Create selected             |
+|                                         | `DogBreedController.deleteBreeds`                                       | Delete record, Delete selected             |
+| `DogBreedController.getBreedPage`       | `DogBreedPageLoader.load`, then `DogBreedRepository.markExistingBreeds` | Always, in this order                      |
+| `DogBreedController.createBreeds`       | `DogBreedRepository.createBreeds`                                       | Always                                     |
+| `DogBreedController.deleteBreeds`       | `DogBreedRepository.deleteBreeds`                                       | Always                                     |
+| `DogBreedPageLoader.load`               | `DogApiClient.getPage`                                                  | A to Z (once), Z to A (one to three times) |
+|                                         | `DogApiClient.getAllBreeds`                                             | A search                                   |
+| `DogApiClient`                          | the Dog API through `callout:Dog_API`                                   | Every page it reads                        |
+| `DogBreedRepository.markExistingBreeds` | `DogBreedRepository.findExisting`                                       | Every page load                            |
+| `DogBreedRepository`                    | SOQL, `Database.insert`, `Database.delete`, all in user mode            | Reads and changes                          |
+| loader, API client, repository          | `DogBreedErrors.build`                                                  | Any failure the user must hear about       |
 
 Inside `getBreedPage` the callouts run first and the query second. A callout may follow a query; what Salesforce
 forbids is a callout after an uncommitted change to the database, and loading a page changes nothing. Creating and
@@ -582,10 +597,41 @@ sequenceDiagram
 The loader never reads past the rows it really received, so a list that shrank between two callouts gives a shorter
 page instead of an error. A page beyond the start of the list comes back empty.
 
+"A to Z" is the API's own order, which ignores spaces: "Bullmastiff" comes before "Bull Terrier", and "Greater Swiss
+Mountain Dog" before "Great Pyrenees". Z to A is the exact reverse of that order.
+
 ### 6.4 Searching
 
-The search looks only at the breed name, across all breeds. It starts when the user presses Enter, not on every key,
-because each search reads the whole list.
+The search box looks only at the breed name, and it works in one of two ways, chosen with the **Search all breeds**
+checkbox next to it.
+
+| Checkbox      | Where it looks                                    | When it runs                | Cost                         |
+| ------------- | ------------------------------------------------- | --------------------------- | ---------------------------- |
+| Off (default) | The rows of the page on screen, as the brief asks | On every key                | None: it runs in the browser |
+| On            | Every breed of the Dog API                        | When the user presses Enter | 3 or more callouts (see 6.2) |
+
+**Filtering the page (checkbox off).** `handleSearchChange` keeps the typed text in `searchText`, and
+`updateVisibleRows` keeps the rows whose name matches it. Apex is never called. The filter stays on when the user goes
+to another page, sorts, or after a row action: every load runs `updateVisibleRows` on the new rows. The line above the
+table says, for example, `2 of 10 breeds on this page match "terrier"`, and the footer stays, so the user can look
+for the breed on the next page.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant E as dogBreedExplorer
+  participant T as dogBreedTable
+
+  U->>E: types "terr" (change)
+  E->>E: searchText = "terr", updateVisibleRows
+  E->>E: keep the rows whose name matches, untick the rows that are hidden
+  E->>T: data = the matching rows of the page
+  T-->>U: the rows that match, at once
+```
+
+**Searching all the breeds (checkbox on).** The search starts when the user presses Enter, not on every key, because
+each search reads the whole list. Ticking the checkbox with text already in the box starts it at once.
 
 ```mermaid
 sequenceDiagram
@@ -599,7 +645,7 @@ sequenceDiagram
   participant R as DogBreedRepository
 
   U->>E: types "gold retr" and presses Enter (commit)
-  E->>E: trims the text, stops if it is the search already applied
+  E->>E: applySearch: trims the text, stops if it is the search already applied
   E->>E: remembers the old search, applies the new one
   E->>C: getBreedPage(1, sortDirection, "gold retr")
   C->>L: load(1, sortDirection, "gold retr")
@@ -618,7 +664,10 @@ sequenceDiagram
   E-->>U: the matches, the number of matches, a footer for the matches
 ```
 
-How a name matches:
+How a name matches, in both ways of searching. The rule is written once in each layer, `matchesSearch` in
+`dogBreedUtils` and `matchesAllWords` in `DogBreedPageLoader`, and both are tested for the same rules (capitals,
+spaces around the text, every word needed, a breed without a name), so the page filter and the search of all breeds
+agree:
 
 ```mermaid
 flowchart LR
@@ -634,19 +683,23 @@ flowchart LR
 - Only the name is searched; the description and the origin are not.
 - A breed without a name never matches.
 
-Ending a search:
+What each action in the search area does:
 
-| User action                        | Event fired        | Result                                                                                                                   |
-| ---------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Clicks the clear button of the box | `commit`, `change` | One reload of page 1 without a search; if both events arrive, the second finds the search already empty and does nothing |
-| Deletes all the text               | `change`           | Same as clearing                                                                                                         |
-| Types other text without Enter     | `change`           | Nothing yet; the search waits for Enter                                                                                  |
+| User action                        | Event fired        | Checkbox off (page filter)                                           | Checkbox on (all breeds)                                                                                                 |
+| ---------------------------------- | ------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Types text                         | `change`           | The table shows the matching rows                                    | Nothing yet; the search waits for Enter                                                                                  |
+| Presses Enter                      | `commit`           | Nothing more; the filter already runs                                | Searches all breeds, from page 1 of the matches                                                                          |
+| Clicks the clear button of the box | `commit`, `change` | Every row of the page is shown again                                 | One reload of page 1 without a search; if both events arrive, the second finds the search already empty and does nothing |
+| Deletes all the text               | `change`           | Same as clearing                                                     | Same as clearing                                                                                                         |
+| Ticks the checkbox                 | `change`           | n/a                                                                  | Searches all breeds for the text already in the box, if any                                                              |
+| Unticks the checkbox               | `change`           | Reloads page 1 without a search, if one was applied, then filters it | n/a                                                                                                                      |
 
-If a search request fails, the previous search is put back, both in the state and in the box, because the rows on
-screen still belong to it.
+If a search of all breeds fails, the previous search is put back in the state, because the rows on screen still belong
+to it; if the request came from the checkbox, the checkbox goes back too. The typed text stays in the box, so pressing
+Enter again retries.
 
-While a search is on, paging and sorting work on the matches: every later `getBreedPage` call sends the same
-`searchTerm`.
+While a search of all breeds is on, paging and sorting work on the matches: every later `getBreedPage` call sends the
+same `searchTerm`. The page filter is never sent to Apex.
 
 ### 6.5 Sorting and paging
 
@@ -700,14 +753,14 @@ sequenceDiagram
   F-->>U: new position, buttons enabled or disabled
 ```
 
-| Footer rule                                  | How                                                             |
-| -------------------------------------------- | --------------------------------------------------------------- |
-| Previous is disabled on the first page       | `currentPage <= 1`, or a request is running                     |
-| Next is disabled on the last page            | `currentPage >= lastPage`, or a request is running              |
-| Typing does not load anything                | Only Enter sends `gotopage`; "21" never loads page 2 on the way |
-| A wrong number is refused                    | "Enter a whole number from 1 to N." appears under the footer    |
-| Leaving the field drops what was typed       | On blur the field shows the current page again                  |
-| After a failed load the field is right again | `renderedCallback` puts the current page back in the field      |
+| Footer rule                                  | How                                                                                                                                 |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Previous is disabled on the first page       | `currentPage <= 1`, or a request is running                                                                                         |
+| Next is disabled on the last page            | `currentPage >= lastPage`, or a request is running                                                                                  |
+| Typing does not load anything                | Only Enter sends `gotopage`; "21" never loads page 2 on the way                                                                     |
+| A wrong number is refused                    | "Enter a whole number from 1 to N." appears under the footer, and the wrong number stays in the field so the user can fix it        |
+| Leaving the field drops what was typed       | On blur the field shows the current page again                                                                                      |
+| After a failed load the field is right again | `renderedCallback` puts the current page back when the page changes or a request ends; any other render leaves the typed text alone |
 
 ### 6.6 Row actions
 
@@ -819,7 +872,8 @@ flowchart LR
 
 - A selection may mix both kinds of rows. Each button acts only on its own part and shows how many breeds that is.
 - A button is disabled when its count is 0 or a request is running.
-- The selection only covers the page on screen. Every load empties it, so it never refers to rows that are gone.
+- The selection only covers the rows on screen. Every load empties it, and a row the page filter hides is unticked,
+  so it never refers to rows that are gone or hidden.
 - Apex handles the whole selection in one insert or one delete, with partial success: one bad row does not stop the
   others. The tests run a batch of 200 rows.
 
@@ -946,21 +1000,21 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  subgraph apexTests["Apex tests (60)"]
+  subgraph apexTests["Apex tests (59)"]
     t1["DogApiClientTest (16)"]
     t2["DogBreedPageLoaderTest (17)"]
     t3["DogBreedRepositoryTest (18)"]
-    t4["DogBreedControllerTest (8)"]
+    t4["DogBreedControllerTest (7)"]
     t5["DogBreedErrorsTest (1)"]
     sup["DogBreedTestSupport<br/>DogApiMock, PagedDogApiMock,<br/>test users, fixtures"]
     fix[("Static resources<br/>DogApiFirstPage<br/>DogApiLastPage")]
     sup --> fix
   end
 
-  subgraph jestTests["Jest tests (44)"]
-    j1["dogBreedExplorer (25)"]
-    j2["dogBreedPagination (15)"]
-    j3["dogBreedUtils (4)"]
+  subgraph jestTests["Jest tests (59)"]
+    j1["dogBreedExplorer (34)"]
+    j2["dogBreedPagination (18)"]
+    j3["dogBreedUtils (7)"]
     mocks["Apex methods, LightningConfirm<br/>and navigation mocked"]
   end
 
@@ -983,14 +1037,15 @@ with mocks.
 
 ### 9.2 What the tests prove, per layer
 
-| Layer                | Examples of what is checked                                                                                 |
-| -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `DogApiClient`       | Mapping and rounding, missing values, the last page, every error, the full-list loop and its limit          |
-| `DogBreedPageLoader` | Z to A at the start, middle and end of the list, the number of callouts, every search rule, invalid input   |
-| `DogBreedRepository` | Create and delete with partial success, duplicates, long text, missing name, permissions, a batch of 200    |
-| `DogBreedController` | The layers work together, including "In org" in every mode and the error without permission                 |
-| `dogBreedExplorer`   | Every flow of [section 6](#6-run-time-flows), including the late answer and the rollback of sort and search |
-| `dogBreedPagination` | Disabled buttons, the page field and its validation                                                         |
+| Layer                | Examples of what is checked                                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `DogApiClient`       | Mapping and rounding, missing values, the last page, every error, the full-list loop and its limit                                  |
+| `DogBreedPageLoader` | Z to A at the start, middle and end of the list, the number of callouts, every search rule, invalid input                           |
+| `DogBreedRepository` | Create and delete with partial success, duplicates, long text, missing name, permissions, a batch of 200                            |
+| `DogBreedController` | The layers work together, including "In org" in every mode and the error without permission                                         |
+| `dogBreedExplorer`   | Every flow of [section 6](#6-run-time-flows), including both ways of searching, the late answer and the rollback of sort and search |
+| `dogBreedPagination` | Disabled buttons, the page field, its validation, and that a render never wipes what the user is typing                             |
+| `dogBreedUtils`      | Error text, toasts, and the search rule                                                                                             |
 
 ---
 
@@ -1009,9 +1064,10 @@ force-app/main/default
 │   └── *Test.cls                                  one test class per class above
 ├── contentassets/dog_breeds_app_icon.*            app logo
 ├── externalCredentials/Dog_API.*                  no-authentication credential and its principal
+├── layouts/Dog_Breed__c-Dog Breed Layout.*        the record page layout
 ├── namedCredentials/Dog_API.*                     the Dog API address
 ├── lwc/
-│   ├── dogBreedExplorer/                          the page (with __tests__)
+│   ├── dogBreedExplorer/                          the page and its page filter (with __tests__)
 │   ├── dogBreedTable/                             datatable + breedDescription cell layout
 │   ├── dogBreedPagination/                        the footer (with __tests__)
 │   └── dogBreedUtils/                             shared helpers (with __tests__)

@@ -1,8 +1,8 @@
 {
-  "name": "salesforce-app",
+  "name": "dog-breeds",
   "private": true,
   "version": "1.0.0",
-  "description": "Salesforce App",
+  "description": "Salesforce app that manages dog breeds from the Dog API",
   "scripts": {
     "lint": "eslint **/{aura,lwc}/**/*.js",
     "test": "npm run test:unit",

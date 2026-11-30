@@ -9,6 +9,9 @@ public class DogBreedTestSupport {
    */
   public static final String AFFENPINSCHER_ID = '036feed0-da8a-42c9-ab9a-57449b530b13';
 
+  // How many users this transaction created; it keeps two users made in the same millisecond apart
+  private static Integer usersCreated = 0;
+
   /**
    * @description A fake Dog API for tests: answers with the given status and body, or fails like a network error
    */
@@ -181,7 +184,9 @@ public class DogBreedTestSupport {
   // Creates a standard user for runAs tests, with or without the Dog Breed permission set
   private static User createUser(Boolean withPermissionSet) {
     Profile standardProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
-    String unique = String.valueOf(DateTime.now().getTime());
+    // Usernames are unique across all orgs: the time and a counter make a clash with any other user very unlikely
+    usersCreated++;
+    String unique = String.valueOf(DateTime.now().getTime()) + '.' + usersCreated;
     User testUser = new User(
       Alias = withPermissionSet ? 'dogmgr' : 'dogout',
       Email = 'dogbreed.' + unique + '@example.com',
