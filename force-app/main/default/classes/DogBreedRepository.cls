@@ -48,10 +48,10 @@ public with sharing class DogBreedRepository {
    * an empty recordId.
    * @param page The page whose rows are checked.
    */
-  public static void markExistingBreeds(DogBreedController.BreedPage page) {
+  public static void markExistingBreeds(DogBreedTypes.BreedPage page) {
     // Collect the API ids of the breeds on this page
     Set<String> externalIds = new Set<String>();
-    for (DogBreedController.BreedRow row : page.breeds) {
+    for (DogBreedTypes.BreedRow row : page.breeds) {
       externalIds.add(row.externalId);
     }
 
@@ -59,7 +59,7 @@ public with sharing class DogBreedRepository {
     Map<String, Id> recordIds = findExisting(externalIds);
 
     // A row gets its record id when it exists, and stays empty when it does not
-    for (DogBreedController.BreedRow row : page.breeds) {
+    for (DogBreedTypes.BreedRow row : page.breeds) {
       row.recordId = recordIds.get(row.externalId);
     }
   }
@@ -69,8 +69,8 @@ public with sharing class DogBreedRepository {
    * @param breeds The rows to create.
    * @return How many rows were created, how many failed, and the reason for each failure.
    */
-  public static DogBreedController.ActionResult createBreeds(List<DogBreedController.BreedRow> breeds) {
-    DogBreedController.ActionResult result = new DogBreedController.ActionResult();
+  public static DogBreedTypes.ActionResult createBreeds(List<DogBreedTypes.BreedRow> breeds) {
+    DogBreedTypes.ActionResult result = new DogBreedTypes.ActionResult();
 
     // Nothing to create
     if (breeds == null || breeds.isEmpty()) {
@@ -80,8 +80,8 @@ public with sharing class DogBreedRepository {
     // Build one record per valid row; text longer than its field is shortened (with "...") instead of failing the row.
     // sentRows holds the rows that are really inserted, in the same order as records, to match each result to its row
     List<Dog_Breed__c> records = new List<Dog_Breed__c>();
-    List<DogBreedController.BreedRow> sentRows = new List<DogBreedController.BreedRow>();
-    for (DogBreedController.BreedRow row : breeds) {
+    List<DogBreedTypes.BreedRow> sentRows = new List<DogBreedTypes.BreedRow>();
+    for (DogBreedTypes.BreedRow row : breeds) {
       // The object does not make the name mandatory, so Salesforce would save a nameless record: reject it here
       if (String.isBlank(row.name)) {
         result.failureCount++;
@@ -115,8 +115,8 @@ public with sharing class DogBreedRepository {
    * @return How many records were deleted, how many failed, and the reason for each failure.
    */
   @SuppressWarnings('PMD.AvoidDebugStatements')
-  public static DogBreedController.ActionResult deleteBreeds(List<Id> recordIds) {
-    DogBreedController.ActionResult result = new DogBreedController.ActionResult();
+  public static DogBreedTypes.ActionResult deleteBreeds(List<Id> recordIds) {
+    DogBreedTypes.ActionResult result = new DogBreedTypes.ActionResult();
 
     // Nothing to delete
     if (recordIds == null || recordIds.isEmpty()) {
@@ -150,7 +150,7 @@ public with sharing class DogBreedRepository {
   }
 
   // Builds the record for one table row; text longer than its field is shortened instead of failing the row
-  private static Dog_Breed__c toRecord(DogBreedController.BreedRow row) {
+  private static Dog_Breed__c toRecord(DogBreedTypes.BreedRow row) {
     return new Dog_Breed__c(
       Name = row.name?.abbreviate(NAME_LENGTH),
       External_Id__c = row.externalId,

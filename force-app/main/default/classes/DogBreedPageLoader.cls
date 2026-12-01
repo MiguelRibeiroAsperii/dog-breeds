@@ -27,7 +27,7 @@ public with sharing class DogBreedPageLoader {
    * has to be found in the name, and capitals do not matter.
    * @return The page of breeds with its paging information.
    */
-  public static DogBreedController.BreedPage load(Integer pageNumber, String sortDirection, String searchTerm) {
+  public static DogBreedTypes.BreedPage load(Integer pageNumber, String sortDirection, String searchTerm) {
     Integer requestedPage = toValidPage(pageNumber);
 
     // It is checked first so that no callout is wasted on a request that cannot be answered
@@ -65,15 +65,11 @@ public with sharing class DogBreedPageLoader {
   // Builds one page of the breeds that match the search. The API cannot search, so every breed is read, the matching
   // ones are kept in the order of the API (A to Z), and the requested page is cut out of that list, from its end when
   // the direction is Z to A. The paging numbers describe the matches, not the whole list.
-  private static DogBreedController.BreedPage loadSearchPage(
-    Integer pageNumber,
-    String sortDirection,
-    String searchTerm
-  ) {
+  private static DogBreedTypes.BreedPage loadSearchPage(Integer pageNumber, String sortDirection, String searchTerm) {
     // Lower case and split on spaces, so "GOLD retr" finds "Golden Retriever"
     List<String> words = searchTerm.trim().toLowerCase().split('\\s+');
-    List<DogBreedController.BreedRow> matches = new List<DogBreedController.BreedRow>();
-    for (DogBreedController.BreedRow breed : DogApiClient.getAllBreeds()) {
+    List<DogBreedTypes.BreedRow> matches = new List<DogBreedTypes.BreedRow>();
+    for (DogBreedTypes.BreedRow breed : DogApiClient.getAllBreeds()) {
       if (matchesAllWords(breed, words)) {
         matches.add(breed);
       }
@@ -81,7 +77,7 @@ public with sharing class DogBreedPageLoader {
 
     // The same paging numbers an API page carries, worked out for the matches; there is always at least one page
     Integer total = matches.size();
-    DogBreedController.BreedPage page = new DogBreedController.BreedPage();
+    DogBreedTypes.BreedPage page = new DogBreedTypes.BreedPage();
     page.currentPage = pageNumber;
     page.totalRecords = total;
     page.lastPage = Math.max(1, divide(total, PAGE_SIZE, RoundingMode.CEILING));
@@ -105,7 +101,7 @@ public with sharing class DogBreedPageLoader {
   // True when every word is found in the name of the breed; the assignment asks for a search by breed name, so no other
   // column is looked at. A missing name counts as empty text, so it can never match by accident (a null written
   // into a text would become the word "null").
-  private static Boolean matchesAllWords(DogBreedController.BreedRow breed, List<String> words) {
+  private static Boolean matchesAllWords(DogBreedTypes.BreedRow breed, List<String> words) {
     String name = (breed.name ?? '').toLowerCase();
     for (String word : words) {
       if (!name.contains(word)) {
@@ -118,16 +114,16 @@ public with sharing class DogBreedPageLoader {
   // Builds one page of the list read from Z to A. The API only sends the list from A to Z, so the page is cut out of
   // the end of that list and reversed. The breeds we want sit on at most two API pages, so three callouts are enough:
   // one to learn how many breeds there are, and the pages that hold the wanted breeds.
-  private static DogBreedController.BreedPage loadDescendingPage(Integer pageNumber) {
+  private static DogBreedTypes.BreedPage loadDescendingPage(Integer pageNumber) {
     // The first API page is read to learn the total; it is reused below if it also holds wanted breeds
-    DogBreedController.BreedPage firstApiPage = DogApiClient.getPage(1);
+    DogBreedTypes.BreedPage firstApiPage = DogApiClient.getPage(1);
     Integer total = firstApiPage.totalRecords;
     if (total == null) {
       throw DogBreedErrors.build(System.Label.DogBreeds_TotalUnknown);
     }
 
     // The page we build carries the same paging numbers as an API page, worked out here
-    DogBreedController.BreedPage page = new DogBreedController.BreedPage();
+    DogBreedTypes.BreedPage page = new DogBreedTypes.BreedPage();
     page.currentPage = pageNumber;
     page.totalRecords = total;
     page.lastPage = divide(total, PAGE_SIZE, RoundingMode.CEILING);
@@ -147,9 +143,9 @@ public with sharing class DogBreedPageLoader {
     Integer lastApiPageNumber = divide(endPosition - 1, PAGE_SIZE, RoundingMode.FLOOR) + 1;
 
     // Read those pages in order, joining their rows into one A to Z list; page 1 is already in hand
-    List<DogBreedController.BreedRow> joinedRows = new List<DogBreedController.BreedRow>();
+    List<DogBreedTypes.BreedRow> joinedRows = new List<DogBreedTypes.BreedRow>();
     for (Integer apiPage = firstApiPageNumber; apiPage <= lastApiPageNumber; apiPage++) {
-      DogBreedController.BreedPage source = apiPage == 1 ? firstApiPage : DogApiClient.getPage(apiPage);
+      DogBreedTypes.BreedPage source = apiPage == 1 ? firstApiPage : DogApiClient.getPage(apiPage);
       joinedRows.addAll(source.breeds);
     }
 

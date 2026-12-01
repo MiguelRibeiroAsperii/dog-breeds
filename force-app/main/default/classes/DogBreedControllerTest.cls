@@ -49,7 +49,7 @@ private class DogBreedControllerTest {
     System.runAs(DogBreedTestSupport.manager()) {
       // The callout runs inside startTest and stopTest so the setup data does not block it
       Test.startTest();
-      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'asc', null);
+      DogBreedTypes.BreedPage page = DogBreedController.getBreedPage(1, 'asc', null);
       Test.stopTest();
 
       Assert.areEqual(3, page.breeds.size(), 'The page holds the breeds of the API page');
@@ -77,7 +77,7 @@ private class DogBreedControllerTest {
 
     System.runAs(DogBreedTestSupport.manager()) {
       Test.startTest();
-      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'asc', null);
+      DogBreedTypes.BreedPage page = DogBreedController.getBreedPage(1, 'asc', null);
       Test.stopTest();
 
       Assert.areEqual(existing.Id, page.breeds[0].recordId, 'An existing breed carries its record id');
@@ -99,7 +99,7 @@ private class DogBreedControllerTest {
       insert existing;
 
       Test.startTest();
-      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'desc', null);
+      DogBreedTypes.BreedPage page = DogBreedController.getBreedPage(1, 'desc', null);
       Test.stopTest();
 
       Assert.areEqual(existing.Id, page.breeds[0].recordId, 'An existing breed carries its record id');
@@ -132,14 +132,12 @@ private class DogBreedControllerTest {
    */
   @IsTest
   static void createBreedsReachesTheRecordsClass() {
-    DogBreedController.BreedRow row = new DogBreedController.BreedRow();
+    DogBreedTypes.BreedRow row = new DogBreedTypes.BreedRow();
     row.externalId = 'controller-create';
     row.name = 'Controller breed';
 
     System.runAs(DogBreedTestSupport.manager()) {
-      DogBreedController.ActionResult result = DogBreedController.createBreeds(
-        new List<DogBreedController.BreedRow>{ row }
-      );
+      DogBreedTypes.ActionResult result = DogBreedController.createBreeds(new List<DogBreedTypes.BreedRow>{ row });
 
       Assert.areEqual(1, result.successCount, 'The row is created');
       Assert.areEqual(
@@ -163,7 +161,7 @@ private class DogBreedControllerTest {
     ];
 
     System.runAs(DogBreedTestSupport.manager()) {
-      DogBreedController.ActionResult result = DogBreedController.deleteBreeds(new List<Id>{ existing.Id });
+      DogBreedTypes.ActionResult result = DogBreedController.deleteBreeds(new List<Id>{ existing.Id });
 
       Assert.areEqual(1, result.successCount, 'The record is deleted');
       Assert.areEqual(0, [SELECT COUNT() FROM Dog_Breed__c WHERE Id = :existing.Id], 'The record is gone from the org');
@@ -183,7 +181,7 @@ private class DogBreedControllerTest {
       insert existing;
 
       Test.startTest();
-      DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'asc', 'breed 003');
+      DogBreedTypes.BreedPage page = DogBreedController.getBreedPage(1, 'asc', 'breed 003');
       Test.stopTest();
 
       Assert.areEqual(1, page.breeds.size(), 'The search finds one breed');

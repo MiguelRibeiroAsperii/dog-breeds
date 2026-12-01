@@ -101,7 +101,7 @@ public with sharing class DogApiClient {
    * @param apiPage The API page to read, counted from 1.
    * @return The breeds of that page with the paging information of the API.
    */
-  public static DogBreedController.BreedPage getPage(Integer apiPage) {
+  public static DogBreedTypes.BreedPage getPage(Integer apiPage) {
     return getPage(apiPage, PAGE_SIZE);
   }
 
@@ -112,8 +112,8 @@ public with sharing class DogApiClient {
    * allows. It fails with a readable message if the list would need more callouts than we allow.
    * @return Every breed the API has.
    */
-  public static List<DogBreedController.BreedRow> getAllBreeds() {
-    List<DogBreedController.BreedRow> allBreeds = new List<DogBreedController.BreedRow>();
+  public static List<DogBreedTypes.BreedRow> getAllBreeds() {
+    List<DogBreedTypes.BreedRow> allBreeds = new List<DogBreedTypes.BreedRow>();
     Integer pageNumber = 1;
     Integer callouts = 0;
 
@@ -122,7 +122,7 @@ public with sharing class DogApiClient {
       if (callouts == MAX_FULL_LIST_CALLOUTS) {
         throw DogBreedErrors.build(System.Label.DogBreeds_ApiListTooLong);
       }
-      DogBreedController.BreedPage page = getPage(pageNumber, FULL_LIST_PAGE_SIZE);
+      DogBreedTypes.BreedPage page = getPage(pageNumber, FULL_LIST_PAGE_SIZE);
       callouts++;
       allBreeds.addAll(page.breeds);
       pageNumber = page.nextPage;
@@ -132,7 +132,7 @@ public with sharing class DogApiClient {
 
   // Reads one page of the given size; the public methods above choose the size
   @SuppressWarnings('PMD.AvoidDebugStatements')
-  private static DogBreedController.BreedPage getPage(Integer apiPage, Integer pageSize) {
+  private static DogBreedTypes.BreedPage getPage(Integer apiPage, Integer pageSize) {
     // Ask the API for the page
     String body = fetchPageBody(apiPage, pageSize);
 
@@ -188,10 +188,10 @@ public with sharing class DogApiClient {
 
   // Turns the Dog API's JSON text into the page the component displays
   @TestVisible
-  private static DogBreedController.BreedPage parse(String body) {
+  private static DogBreedTypes.BreedPage parse(String body) {
     // One call fills the whole structure; keys we did not declare in the Api classes are skipped
     ApiResponse response = (ApiResponse) JSON.deserialize(body, ApiResponse.class);
-    DogBreedController.BreedPage page = new DogBreedController.BreedPage();
+    DogBreedTypes.BreedPage page = new DogBreedTypes.BreedPage();
 
     // Read the paging block, if the API sent one
     ApiPagination paging = response.meta?.pagination;
@@ -212,7 +212,7 @@ public with sharing class DogApiClient {
     // Convert each API breed into a flat row for the table
     for (ApiBreed item : response.data) {
       ApiAttributes attributes = item.attributes;
-      DogBreedController.BreedRow row = new DogBreedController.BreedRow();
+      DogBreedTypes.BreedRow row = new DogBreedTypes.BreedRow();
       row.externalId = item.id;
 
       // "?." returns null instead of failing when a part of the breed is missing

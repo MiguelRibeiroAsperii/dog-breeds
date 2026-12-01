@@ -42,13 +42,13 @@ private class DogApiClientTest {
    */
   @IsTest
   static void parseMapsAFullBreed() {
-    DogBreedController.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage'));
+    DogBreedTypes.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage'));
 
     // The saved first page holds three breeds
     Assert.areEqual(3, page.breeds.size(), 'The saved first page holds three breeds');
 
     // The first is a real breed with every field present
-    DogBreedController.BreedRow row = page.breeds[0];
+    DogBreedTypes.BreedRow row = page.breeds[0];
     Assert.areEqual(DogBreedTestSupport.AFFENPINSCHER_ID, row.externalId, 'The API id becomes the external id');
     Assert.areEqual('Affenpinscher', row.name, 'The name is copied as it is');
     Assert.isTrue(row.description.startsWith('The Affenpinscher'), 'The description is copied');
@@ -66,7 +66,7 @@ private class DogApiClientTest {
    */
   @IsTest
   static void parseRoundsHalfValuesUp() {
-    DogBreedController.BreedRow row = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds[1];
+    DogBreedTypes.BreedRow row = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds[1];
 
     Assert.areEqual(14.0, row.averageLifespan, '(12 + 15) / 2 = 13.5 rounds half up to 14');
     Assert.areEqual(25.3, row.maleAverageWeight, '(20 + 30.5) / 2 = 25.25 rounds half up to 25.3');
@@ -81,7 +81,7 @@ private class DogApiClientTest {
    */
   @IsTest
   static void parseKeepsMissingValuesEmpty() {
-    DogBreedController.BreedRow row = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds[2];
+    DogBreedTypes.BreedRow row = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds[2];
 
     // The name is there, everything else the API left out stays empty
     Assert.areEqual('Sample Sparse Breed', row.name, 'The name is copied even when the rest is missing');
@@ -98,7 +98,7 @@ private class DogApiClientTest {
    */
   @IsTest
   static void parseReadsPagingOnTheFirstPage() {
-    DogBreedController.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage'));
+    DogBreedTypes.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage'));
 
     Assert.areEqual(1, page.currentPage, 'The page asked for');
     Assert.areEqual(2, page.nextPage, 'The API names the next page');
@@ -112,7 +112,7 @@ private class DogApiClientTest {
    */
   @IsTest
   static void parseHandlesTheLastPageWithoutNextAndLast() {
-    DogBreedController.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiLastPage'));
+    DogBreedTypes.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiLastPage'));
 
     Assert.areEqual(1, page.breeds.size(), 'The last page holds one breed');
     Assert.areEqual(29, page.currentPage, 'The page asked for');
@@ -128,7 +128,7 @@ private class DogApiClientTest {
    */
   @IsTest
   static void parseHandlesAResponseWithoutData() {
-    DogBreedController.BreedPage page = DogApiClient.parse(
+    DogBreedTypes.BreedPage page = DogApiClient.parse(
       '{"meta":{"pagination":{"current":1,"next":2,"last":29,"records":283}}}'
     );
 
@@ -143,7 +143,7 @@ private class DogApiClientTest {
    */
   @IsTest
   static void parseHandlesAResponseWithoutPaging() {
-    DogBreedController.BreedPage page = DogApiClient.parse('{"data":[{"id":"plain-1","attributes":{"name":"Plain"}}]}');
+    DogBreedTypes.BreedPage page = DogApiClient.parse('{"data":[{"id":"plain-1","attributes":{"name":"Plain"}}]}');
 
     Assert.areEqual(1, page.breeds.size(), 'The breed is still read');
     Assert.areEqual('Plain', page.breeds[0].name, 'The name is copied');
@@ -163,7 +163,7 @@ private class DogApiClientTest {
       new DogBreedTestSupport.DogApiMock(200, DogBreedTestSupport.fixture('DogApiFirstPage'))
     );
 
-    DogBreedController.BreedPage page = DogApiClient.getPage(1);
+    DogBreedTypes.BreedPage page = DogApiClient.getPage(1);
 
     Assert.areEqual(3, page.breeds.size(), 'The page holds the three breeds of the answer');
     Assert.areEqual(1, page.currentPage, 'The current page comes from the answer');
@@ -246,7 +246,7 @@ private class DogApiClientTest {
     DogBreedTestSupport.PagedDogApiMock mock = new DogBreedTestSupport.PagedDogApiMock(250);
     Test.setMock(HttpCalloutMock.class, mock);
 
-    List<DogBreedController.BreedRow> breeds = DogApiClient.getAllBreeds();
+    List<DogBreedTypes.BreedRow> breeds = DogApiClient.getAllBreeds();
 
     Assert.areEqual(250, breeds.size(), 'Every breed of every page is returned');
     Assert.areEqual('Breed 001', breeds[0].name, 'The first breed comes first');

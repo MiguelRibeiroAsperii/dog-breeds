@@ -102,6 +102,7 @@ flowchart LR
     loader["DogBreedPageLoader<br/>A to Z, Z to A, search"]
     client["DogApiClient<br/>callout and parsing"]
     repo["DogBreedRepository<br/>read, create, delete"]
+    types["DogBreedTypes<br/>the data exchanged"]
     ctrl --> loader --> client
     ctrl --> repo
   end
@@ -125,10 +126,11 @@ flowchart LR
 - `dogBreedLabels`: every text the components show, read from Custom Labels, and a helper that fills their
   placeholders ("{0} breeds created").
 
-**Apex** (`force-app/main/default/classes`), each class with a test class
+**Apex** (`force-app/main/default/classes`), each class with logic has a test class
 
-- `DogBreedController`: the only class the components call. It is a thin entry point that also defines the data classes
-  sent to the browser.
+- `DogBreedController`: the only class the components call; a thin entry point.
+- `DogBreedTypes`: the data the page and Apex exchange (a table row, a page, the outcome of an action). It holds no
+  logic and depends on no other class, so no class depends on the controller.
 - `DogApiClient`: the callout and the JSON parsing. Lifespan and weights are stored as the midpoint of the API's ranges.
 - `DogBreedPageLoader`: builds the page the table asks for: A to Z, Z to A, or the matches of a search.
 - `DogBreedRepository`: reads, creates and deletes `Dog_Breed__c` records, always with the user's own permissions.
@@ -152,7 +154,7 @@ flowchart LR
 - **Out-of-date answers are ignored.** Every request takes a number; an answer is used only if no newer request started,
   so two quick clicks can never show the older page.
 - **Apex classes sent back from the browser need getters and setters** on every field, as well as `@AuraEnabled`. Without
-  them the rows arrive empty. The data classes in `DogBreedController` explain this.
+  them the rows arrive empty. The data classes in `DogBreedTypes` explain this.
 - **Every text is a Custom Label.** The page's texts (category `DogBreeds`) and the messages Apex sends (category
   `DogBreedsApex`) are 70 labels, so the app can be translated in Setup without touching the code. Texts with values
   have numbered placeholders ("{0} breeds created") and are whole sentences, so a translation can reorder them.

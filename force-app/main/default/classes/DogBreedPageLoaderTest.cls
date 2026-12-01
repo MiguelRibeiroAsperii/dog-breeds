@@ -52,7 +52,7 @@ private class DogBreedPageLoaderTest {
       DogBreedTestSupport.PagedDogApiMock mock = new DogBreedTestSupport.PagedDogApiMock(25);
       Test.setMock(HttpCalloutMock.class, mock);
 
-      DogBreedController.BreedPage page = DogBreedPageLoader.load(2, direction, null);
+      DogBreedTypes.BreedPage page = DogBreedPageLoader.load(2, direction, null);
 
       Assert.areEqual('Breed 011', page.breeds[0].name, 'Direction ' + direction + ' should list from A to Z');
       Assert.areEqual(new List<Integer>{ 2 }, mock.requestedPages, 'One callout: the API page itself');
@@ -83,7 +83,7 @@ private class DogBreedPageLoaderTest {
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'desc', null);
+    DogBreedTypes.BreedPage page = DogBreedPageLoader.load(1, 'desc', null);
     Test.stopTest();
 
     Assert.areEqual(10, page.breeds.size(), 'A full page of ten breeds');
@@ -106,7 +106,7 @@ private class DogBreedPageLoaderTest {
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(2, 'desc', null);
+    DogBreedTypes.BreedPage page = DogBreedPageLoader.load(2, 'desc', null);
     Test.stopTest();
 
     Assert.areEqual(10, page.breeds.size(), 'A full page of ten breeds');
@@ -127,7 +127,7 @@ private class DogBreedPageLoaderTest {
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(3, 'desc', null);
+    DogBreedTypes.BreedPage page = DogBreedPageLoader.load(3, 'desc', null);
     Test.stopTest();
 
     Assert.areEqual(5, page.breeds.size(), 'The last page holds the first five breeds');
@@ -147,7 +147,7 @@ private class DogBreedPageLoaderTest {
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'desc', null);
+    DogBreedTypes.BreedPage page = DogBreedPageLoader.load(1, 'desc', null);
     Test.stopTest();
 
     Assert.areEqual(10, page.breeds.size(), 'A full page of ten breeds');
@@ -167,7 +167,7 @@ private class DogBreedPageLoaderTest {
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(4, 'desc', null);
+    DogBreedTypes.BreedPage page = DogBreedPageLoader.load(4, 'desc', null);
     Test.stopTest();
 
     Assert.isTrue(page.breeds.isEmpty(), 'There is nothing beyond the last page');
@@ -200,7 +200,7 @@ private class DogBreedPageLoaderTest {
     DogBreedTestSupport.PagedDogApiMock mock = new DogBreedTestSupport.PagedDogApiMock(250);
     Test.setMock(HttpCalloutMock.class, mock);
 
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'asc', 'breed 199');
+    DogBreedTypes.BreedPage page = DogBreedPageLoader.load(1, 'asc', 'breed 199');
 
     Assert.areEqual(1, page.breeds.size(), 'Only breed 199 matches');
     Assert.areEqual('Breed 199', page.breeds[0].name, 'The match comes from the third API page');
@@ -219,8 +219,8 @@ private class DogBreedPageLoaderTest {
   static void loadSearchPagesTheMatches() {
     Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.PagedDogApiMock(25));
 
-    DogBreedController.BreedPage second = DogBreedPageLoader.load(2, 'asc', 'breed');
-    DogBreedController.BreedPage third = DogBreedPageLoader.load(3, 'asc', 'breed');
+    DogBreedTypes.BreedPage second = DogBreedPageLoader.load(2, 'asc', 'breed');
+    DogBreedTypes.BreedPage third = DogBreedPageLoader.load(3, 'asc', 'breed');
 
     Assert.areEqual(10, second.breeds.size(), 'Page 2 holds ten matches');
     Assert.areEqual('Breed 011', second.breeds[0].name, 'Page 2 starts with match 11');
@@ -240,7 +240,7 @@ private class DogBreedPageLoaderTest {
   static void loadSearchCanBeSortedFromZToA() {
     Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.PagedDogApiMock(25));
 
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'desc', 'breed');
+    DogBreedTypes.BreedPage page = DogBreedPageLoader.load(1, 'desc', 'breed');
 
     Assert.areEqual(10, page.breeds.size(), 'A full page of ten matches');
     Assert.areEqual('Breed 025', page.breeds[0].name, 'Z to A starts with the last match');
@@ -256,7 +256,7 @@ private class DogBreedPageLoaderTest {
   static void loadSearchWithoutMatchesReturnsAnEmptyPage() {
     Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.PagedDogApiMock(25));
 
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'asc', 'zzz');
+    DogBreedTypes.BreedPage page = DogBreedPageLoader.load(1, 'asc', 'zzz');
 
     Assert.isTrue(page.breeds.isEmpty(), 'Nothing matches');
     Assert.areEqual(0, page.totalRecords, 'No matches in total');
@@ -273,7 +273,7 @@ private class DogBreedPageLoaderTest {
   static void loadSearchBeyondTheLastPageReturnsAnEmptyPage() {
     Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.PagedDogApiMock(25));
 
-    DogBreedController.BreedPage page = DogBreedPageLoader.load(9, 'asc', 'breed');
+    DogBreedTypes.BreedPage page = DogBreedPageLoader.load(9, 'asc', 'breed');
 
     Assert.isTrue(page.breeds.isEmpty(), 'There is nothing beyond the last page');
     Assert.areEqual(9, page.currentPage, 'The page asked for is reported');
@@ -288,8 +288,8 @@ private class DogBreedPageLoaderTest {
   static void loadSearchIgnoresCapitalsAndNeedsEveryWord() {
     Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.PagedDogApiMock(25));
 
-    DogBreedController.BreedPage found = DogBreedPageLoader.load(1, 'asc', '  BREED 003 ');
-    DogBreedController.BreedPage notFound = DogBreedPageLoader.load(1, 'asc', 'breed missing');
+    DogBreedTypes.BreedPage found = DogBreedPageLoader.load(1, 'asc', '  BREED 003 ');
+    DogBreedTypes.BreedPage notFound = DogBreedPageLoader.load(1, 'asc', 'breed missing');
 
     Assert.areEqual(1, found.breeds.size(), 'Capitals and spaces around the text do not matter');
     Assert.areEqual('Breed 003', found.breeds[0].name, 'The match is breed 3');

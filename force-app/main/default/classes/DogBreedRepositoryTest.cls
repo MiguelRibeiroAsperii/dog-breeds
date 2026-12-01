@@ -74,7 +74,7 @@ private class DogBreedRepositoryTest {
       WHERE External_Id__c = :DogBreedTestSupport.AFFENPINSCHER_ID
       LIMIT 1
     ];
-    DogBreedController.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage'));
+    DogBreedTypes.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage'));
 
     System.runAs(DogBreedTestSupport.manager()) {
       DogBreedRepository.markExistingBreeds(page);
@@ -92,11 +92,11 @@ private class DogBreedRepositoryTest {
   @IsTest
   static void createBreedsCreatesRecordsFromRows() {
     // The second and third breeds of the saved page are not in the org; the first one is
-    List<DogBreedController.BreedRow> rows = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds;
-    List<DogBreedController.BreedRow> newRows = new List<DogBreedController.BreedRow>{ rows[1], rows[2] };
+    List<DogBreedTypes.BreedRow> rows = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds;
+    List<DogBreedTypes.BreedRow> newRows = new List<DogBreedTypes.BreedRow>{ rows[1], rows[2] };
 
     System.runAs(DogBreedTestSupport.manager()) {
-      DogBreedController.ActionResult result = DogBreedRepository.createBreeds(newRows);
+      DogBreedTypes.ActionResult result = DogBreedRepository.createBreeds(newRows);
 
       Assert.areEqual(2, result.successCount, 'Both rows are created');
       Assert.areEqual(0, result.failureCount, 'No row fails');
@@ -140,11 +140,11 @@ private class DogBreedRepositoryTest {
    */
   @IsTest
   static void createBreedsReportsDuplicatesAndStillCreatesTheRest() {
-    List<DogBreedController.BreedRow> rows = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds;
-    List<DogBreedController.BreedRow> mixedRows = new List<DogBreedController.BreedRow>{ rows[0], rows[1] };
+    List<DogBreedTypes.BreedRow> rows = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds;
+    List<DogBreedTypes.BreedRow> mixedRows = new List<DogBreedTypes.BreedRow>{ rows[0], rows[1] };
 
     System.runAs(DogBreedTestSupport.manager()) {
-      DogBreedController.ActionResult result = DogBreedRepository.createBreeds(mixedRows);
+      DogBreedTypes.ActionResult result = DogBreedRepository.createBreeds(mixedRows);
 
       Assert.areEqual(1, result.successCount, 'The breed that is not a duplicate is created');
       Assert.areEqual(1, result.failureCount, 'The duplicate is reported as failed');
@@ -170,15 +170,13 @@ private class DogBreedRepositoryTest {
    */
   @IsTest
   static void createBreedsShortensTextThatIsTooLong() {
-    DogBreedController.BreedRow row = new DogBreedController.BreedRow();
+    DogBreedTypes.BreedRow row = new DogBreedTypes.BreedRow();
     row.externalId = 'long-text-breed';
     row.name = 'N'.repeat(100);
     row.description = 'D'.repeat(6000);
 
     System.runAs(DogBreedTestSupport.manager()) {
-      DogBreedController.ActionResult result = DogBreedRepository.createBreeds(
-        new List<DogBreedController.BreedRow>{ row }
-      );
+      DogBreedTypes.ActionResult result = DogBreedRepository.createBreeds(new List<DogBreedTypes.BreedRow>{ row });
 
       Assert.areEqual(1, result.successCount, 'The row is saved, not rejected');
       Dog_Breed__c saved = [SELECT Name, Description__c FROM Dog_Breed__c WHERE External_Id__c = 'long-text-breed'];
@@ -201,13 +199,11 @@ private class DogBreedRepositoryTest {
    */
   @IsTest
   static void createBreedsReportsABreedWithoutAName() {
-    DogBreedController.BreedRow row = new DogBreedController.BreedRow();
+    DogBreedTypes.BreedRow row = new DogBreedTypes.BreedRow();
     row.externalId = 'no-name-breed';
 
     System.runAs(DogBreedTestSupport.manager()) {
-      DogBreedController.ActionResult result = DogBreedRepository.createBreeds(
-        new List<DogBreedController.BreedRow>{ row }
-      );
+      DogBreedTypes.ActionResult result = DogBreedRepository.createBreeds(new List<DogBreedTypes.BreedRow>{ row });
 
       Assert.areEqual(0, result.successCount, 'Nothing is created');
       Assert.areEqual(1, result.failureCount, 'The nameless row is reported as failed');
@@ -230,14 +226,13 @@ private class DogBreedRepositoryTest {
    */
   @IsTest
   static void createBreedsKeepsFailuresMatchedToTheirRows() {
-    DogBreedController.BreedRow nameless = new DogBreedController.BreedRow();
+    DogBreedTypes.BreedRow nameless = new DogBreedTypes.BreedRow();
     nameless.externalId = 'no-name-breed';
-    DogBreedController.BreedRow duplicate = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage'))
-      .breeds[0];
+    DogBreedTypes.BreedRow duplicate = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds[0];
 
     System.runAs(DogBreedTestSupport.manager()) {
-      DogBreedController.ActionResult result = DogBreedRepository.createBreeds(
-        new List<DogBreedController.BreedRow>{ nameless, duplicate }
+      DogBreedTypes.ActionResult result = DogBreedRepository.createBreeds(
+        new List<DogBreedTypes.BreedRow>{ nameless, duplicate }
       );
 
       Assert.areEqual(0, result.successCount, 'Nothing is created');
@@ -267,8 +262,8 @@ private class DogBreedRepositoryTest {
    */
   @IsTest
   static void createBreedsHandlesEmptyInput() {
-    DogBreedController.ActionResult missing = DogBreedRepository.createBreeds(null);
-    DogBreedController.ActionResult empty = DogBreedRepository.createBreeds(new List<DogBreedController.BreedRow>());
+    DogBreedTypes.ActionResult missing = DogBreedRepository.createBreeds(null);
+    DogBreedTypes.ActionResult empty = DogBreedRepository.createBreeds(new List<DogBreedTypes.BreedRow>());
 
     Assert.areEqual(0, missing.successCount + missing.failureCount, 'A missing list changes nothing');
     Assert.areEqual(0, empty.successCount + empty.failureCount, 'An empty list changes nothing');
@@ -280,12 +275,12 @@ private class DogBreedRepositoryTest {
    */
   @IsTest
   static void createBreedsFailsWithoutPermission() {
-    DogBreedController.BreedRow row = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds[1];
+    DogBreedTypes.BreedRow row = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds[1];
     User outsider = DogBreedTestSupport.createOutsider();
-    DogBreedController.ActionResult result;
+    DogBreedTypes.ActionResult result;
 
     System.runAs(outsider) {
-      result = DogBreedRepository.createBreeds(new List<DogBreedController.BreedRow>{ row });
+      result = DogBreedRepository.createBreeds(new List<DogBreedTypes.BreedRow>{ row });
     }
 
     Assert.areEqual(0, result.successCount, 'Nothing is created without permission');
@@ -310,9 +305,7 @@ private class DogBreedRepositoryTest {
       };
       insert breeds;
 
-      DogBreedController.ActionResult result = DogBreedRepository.deleteBreeds(
-        new List<Id>{ breeds[0].Id, breeds[1].Id }
-      );
+      DogBreedTypes.ActionResult result = DogBreedRepository.deleteBreeds(new List<Id>{ breeds[0].Id, breeds[1].Id });
 
       Assert.areEqual(2, result.successCount, 'Both given records are deleted');
       Assert.areEqual(0, result.failureCount, 'No record fails');
@@ -332,7 +325,7 @@ private class DogBreedRepositoryTest {
     insert unrelated;
 
     System.runAs(DogBreedTestSupport.manager()) {
-      DogBreedController.ActionResult result = DogBreedRepository.deleteBreeds(new List<Id>{ unrelated.Id });
+      DogBreedTypes.ActionResult result = DogBreedRepository.deleteBreeds(new List<Id>{ unrelated.Id });
 
       Assert.areEqual(0, result.successCount, 'An id of another object deletes nothing');
       Assert.areEqual(0, result.failureCount, 'An id of another object is not a failure');
@@ -351,7 +344,7 @@ private class DogBreedRepositoryTest {
       insert gone;
       delete gone;
 
-      DogBreedController.ActionResult result = DogBreedRepository.deleteBreeds(new List<Id>{ gone.Id });
+      DogBreedTypes.ActionResult result = DogBreedRepository.deleteBreeds(new List<Id>{ gone.Id });
 
       Assert.areEqual(0, result.successCount, 'A record that no longer exists deletes nothing');
       Assert.areEqual(0, result.failureCount, 'A record that no longer exists is not a failure');
@@ -364,8 +357,8 @@ private class DogBreedRepositoryTest {
    */
   @IsTest
   static void deleteBreedsHandlesEmptyInput() {
-    DogBreedController.ActionResult missing = DogBreedRepository.deleteBreeds(null);
-    DogBreedController.ActionResult empty = DogBreedRepository.deleteBreeds(new List<Id>());
+    DogBreedTypes.ActionResult missing = DogBreedRepository.deleteBreeds(null);
+    DogBreedTypes.ActionResult empty = DogBreedRepository.deleteBreeds(new List<Id>());
 
     Assert.areEqual(0, missing.successCount + missing.failureCount, 'A missing list changes nothing');
     Assert.areEqual(0, empty.successCount + empty.failureCount, 'An empty list changes nothing');
@@ -416,7 +409,7 @@ private class DogBreedRepositoryTest {
       LIMIT 1
     ];
     User viewer = DogBreedTestSupport.createReadOnlyUser();
-    DogBreedController.ActionResult result;
+    DogBreedTypes.ActionResult result;
 
     System.runAs(viewer) {
       result = DogBreedRepository.deleteBreeds(new List<Id>{ existing.Id });
@@ -438,9 +431,9 @@ private class DogBreedRepositoryTest {
    */
   @IsTest
   static void createAndDeleteBreedsHandleABatchOf200() {
-    List<DogBreedController.BreedRow> rows = new List<DogBreedController.BreedRow>();
+    List<DogBreedTypes.BreedRow> rows = new List<DogBreedTypes.BreedRow>();
     for (Integer i = 0; i < 200; i++) {
-      DogBreedController.BreedRow row = new DogBreedController.BreedRow();
+      DogBreedTypes.BreedRow row = new DogBreedTypes.BreedRow();
       row.externalId = 'bulk-' + i;
       row.name = 'Bulk breed ' + i;
       rows.add(row);

@@ -119,7 +119,8 @@ class, cannot use the Dog API connection and cannot read or change the records (
 | LWC                 | `dogBreedUtils`                          | Shared functions (error text, toasts, search rule); no template                |
 | LWC                 | `dogBreedLabels`                         | Every text of the components, from Custom Labels; no template                  |
 | Custom labels       | `DogBreeds_*` (70)                       | 58 page texts (category DogBreeds), 12 Apex messages (DogBreedsApex)           |
-| Apex                | `DogBreedController`                     | The only class the browser calls; holds the data classes                       |
+| Apex                | `DogBreedController`                     | The only class the browser calls                                               |
+| Apex                | `DogBreedTypes`                          | The data classes: `BreedRow`, `BreedPage`, `ActionResult`; no logic            |
 | Apex                | `DogBreedPageLoader`                     | Builds the page asked for: A to Z, Z to A, or search results                   |
 | Apex                | `DogApiClient`                           | Callout to the Dog API and JSON parsing                                        |
 | Apex                | `DogBreedRepository`                     | Queries, creates and deletes `Dog_Breed__c` records                            |
@@ -383,12 +384,23 @@ classDiagram
     +build(message)$ AuraHandledException
   }
 
+  class DogBreedTypes {
+    <<data only>>
+    BreedRow
+    BreedPage
+    ActionResult
+  }
+
   DogBreedController ..> DogBreedPageLoader : load
   DogBreedController ..> DogBreedRepository : markExistingBreeds, createBreeds, deleteBreeds
   DogBreedPageLoader ..> DogApiClient : getPage, getAllBreeds, PAGE_SIZE
   DogBreedPageLoader ..> DogBreedErrors : build
   DogApiClient ..> DogBreedErrors : build
   DogBreedRepository ..> DogBreedErrors : build
+  DogBreedController ..> DogBreedTypes : types
+  DogBreedPageLoader ..> DogBreedTypes : types
+  DogApiClient ..> DogBreedTypes : types
+  DogBreedRepository ..> DogBreedTypes : types
 ```
 
 How to read it: `+` is public, `-` is private, underlined members are static, and a dotted arrow means "uses", with
@@ -400,7 +412,8 @@ browser request is one Apex transaction.
 ### 4.2 Who calls whom
 
 Calls only go downward: browser → controller → loader → API client, and controller → repository. No class calls a
-class above it.
+class above it, and no class depends on the controller: the data they share lives in `DogBreedTypes`, which depends
+on nothing.
 
 | Caller                                  | Calls                                                                   | When                                       |
 | --------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
@@ -425,15 +438,17 @@ deleting make no callouts, so the two kinds of work never meet in one transactio
 
 | Class                | Responsible for                                                           | Does not know about                    |
 | -------------------- | ------------------------------------------------------------------------- | -------------------------------------- |
-| `DogBreedController` | Being the single entry point for the browser; defining the data classes   | How pages are built or records changed |
+| `DogBreedController` | Being the single entry point for the browser                              | How pages are built or records changed |
+| `DogBreedTypes`      | The data the page and Apex exchange                                       | Everything else: it has no logic       |
 | `DogBreedPageLoader` | Which breeds belong on the requested page: order, search, paging numbers  | HTTP, JSON, records                    |
 | `DogApiClient`       | The HTTP request, its errors, and turning the JSON into `BreedRow`s       | Sorting, searching, records            |
 | `DogBreedRepository` | Everything that reads or writes `Dog_Breed__c`, in the user's permissions | The Dog API                            |
 | `DogBreedErrors`     | Building an exception whose message reaches the browser                   | Where the error came from              |
 
-The data classes `BreedRow`, `BreedPage` and `ActionResult` are inner classes of `DogBreedController`, because they are
-the contract between the browser and Apex. The other classes refer to them by name (for example
-`DogBreedController.BreedRow`); this is a reference to a type, not a call.
+The data classes `BreedRow`, `BreedPage` and `ActionResult` are inner classes of `DogBreedTypes`, the contract between
+the browser and Apex. Every class refers to them by name (for example `DogBreedTypes.BreedRow`). They live in a class of
+their own, not in the controller, so the loader, the API client and the repository never depend on the class above
+them. `DogBreedTypes` has no test class of its own: it holds no logic, and the other tests cover it.
 
 ---
 
@@ -1201,13 +1216,14 @@ dog-breeds
 force-app/main/default
 ├── applications/Dog_Breeds.app-meta.xml          the app
 ├── classes/
-│   ├── DogBreedController.cls                     entry point for the browser, data classes
+│   ├── DogBreedController.cls                     entry point for the browser
+│   ├── DogBreedTypes.cls                          the data classes shared by all the others
 │   ├── DogBreedPageLoader.cls                     A to Z, Z to A and search pages
 │   ├── DogApiClient.cls                           callout and JSON parsing
 │   ├── DogBreedRepository.cls                     queries and DML on Dog_Breed__c
 │   ├── DogBreedErrors.cls                         readable exceptions
 │   ├── DogBreedTestSupport.cls                    mocks, users and fixtures for the tests
-│   └── *Test.cls                                  one test class per class above
+│   └── *Test.cls                                  one test class per class with logic
 ├── contentassets/dog_breeds_app_icon.*            app logo
 ├── externalCredentials/Dog_API.*                  no-authentication credential and its principal
 ├── layouts/Dog_Breed__c-Dog Breed Layout.*        the record page layout
