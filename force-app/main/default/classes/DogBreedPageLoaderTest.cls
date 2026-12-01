@@ -55,7 +55,7 @@ private class DogBreedPageLoaderTest {
       DogBreedController.BreedPage page = DogBreedPageLoader.load(2, direction, null);
 
       Assert.areEqual('Breed 011', page.breeds[0].name, 'Direction ' + direction + ' should list from A to Z');
-      Assert.areEqual(new List<Integer>{ 2 }, mock.requestedPages);
+      Assert.areEqual(new List<Integer>{ 2 }, mock.requestedPages, 'One callout: the API page itself');
     }
   }
 
@@ -65,7 +65,11 @@ private class DogBreedPageLoaderTest {
    */
   @IsTest
   static void loadFailsOnAnUnknownDirection() {
-    Assert.areEqual('The sort direction must be "asc" or "desc".', errorMessageFromLoad('sideways'));
+    Assert.areEqual(
+      String.format(System.Label.DogBreeds_SortDirectionInvalid, new List<Object>{ 'asc', 'desc' }),
+      errorMessageFromLoad('sideways'),
+      'An unknown direction gives a readable message'
+    );
   }
 
   /**
@@ -82,14 +86,14 @@ private class DogBreedPageLoaderTest {
     DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'desc', null);
     Test.stopTest();
 
-    Assert.areEqual(10, page.breeds.size());
-    Assert.areEqual('Breed 025', page.breeds[0].name);
-    Assert.areEqual('Breed 016', page.breeds[9].name);
-    Assert.areEqual(1, page.currentPage);
-    Assert.areEqual(2, page.nextPage);
-    Assert.areEqual(3, page.lastPage);
-    Assert.areEqual(25, page.totalRecords);
-    Assert.areEqual(new List<Integer>{ 1, 2, 3 }, mock.requestedPages);
+    Assert.areEqual(10, page.breeds.size(), 'A full page of ten breeds');
+    Assert.areEqual('Breed 025', page.breeds[0].name, 'Z to A starts with the last breed');
+    Assert.areEqual('Breed 016', page.breeds[9].name, 'The page ends with breed 16');
+    Assert.areEqual(1, page.currentPage, 'The page asked for');
+    Assert.areEqual(2, page.nextPage, 'Page 2 comes next');
+    Assert.areEqual(3, page.lastPage, 'Three pages for 25 breeds');
+    Assert.areEqual(25, page.totalRecords, 'The total number of breeds');
+    Assert.areEqual(new List<Integer>{ 1, 2, 3 }, mock.requestedPages, 'Page 1 for the total, then API pages 2 and 3');
   }
 
   /**
@@ -105,11 +109,11 @@ private class DogBreedPageLoaderTest {
     DogBreedController.BreedPage page = DogBreedPageLoader.load(2, 'desc', null);
     Test.stopTest();
 
-    Assert.areEqual(10, page.breeds.size());
-    Assert.areEqual('Breed 015', page.breeds[0].name);
-    Assert.areEqual('Breed 006', page.breeds[9].name);
-    Assert.areEqual(3, page.nextPage);
-    Assert.areEqual(new List<Integer>{ 1, 2 }, mock.requestedPages);
+    Assert.areEqual(10, page.breeds.size(), 'A full page of ten breeds');
+    Assert.areEqual('Breed 015', page.breeds[0].name, 'Page 2 starts with breed 15');
+    Assert.areEqual('Breed 006', page.breeds[9].name, 'Page 2 ends with breed 6');
+    Assert.areEqual(3, page.nextPage, 'Page 3 comes next');
+    Assert.areEqual(new List<Integer>{ 1, 2 }, mock.requestedPages, 'API page 1 is reused, so two callouts');
   }
 
   /**
@@ -126,11 +130,11 @@ private class DogBreedPageLoaderTest {
     DogBreedController.BreedPage page = DogBreedPageLoader.load(3, 'desc', null);
     Test.stopTest();
 
-    Assert.areEqual(5, page.breeds.size());
-    Assert.areEqual('Breed 005', page.breeds[0].name);
-    Assert.areEqual('Breed 001', page.breeds[4].name);
+    Assert.areEqual(5, page.breeds.size(), 'The last page holds the first five breeds');
+    Assert.areEqual('Breed 005', page.breeds[0].name, 'The last page starts with breed 5');
+    Assert.areEqual('Breed 001', page.breeds[4].name, 'The last page ends with breed 1');
     Assert.isNull(page.nextPage, 'The last page has no next page');
-    Assert.areEqual(new List<Integer>{ 1 }, mock.requestedPages);
+    Assert.areEqual(new List<Integer>{ 1 }, mock.requestedPages, 'One callout: the wanted breeds are on API page 1');
   }
 
   /**
@@ -146,11 +150,11 @@ private class DogBreedPageLoaderTest {
     DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'desc', null);
     Test.stopTest();
 
-    Assert.areEqual(10, page.breeds.size());
-    Assert.areEqual('Breed 020', page.breeds[0].name);
-    Assert.areEqual('Breed 011', page.breeds[9].name);
-    Assert.areEqual(2, page.lastPage);
-    Assert.areEqual(new List<Integer>{ 1, 2 }, mock.requestedPages);
+    Assert.areEqual(10, page.breeds.size(), 'A full page of ten breeds');
+    Assert.areEqual('Breed 020', page.breeds[0].name, 'The page starts with breed 20');
+    Assert.areEqual('Breed 011', page.breeds[9].name, 'The page ends with breed 11');
+    Assert.areEqual(2, page.lastPage, 'Twenty breeds fill exactly two pages');
+    Assert.areEqual(new List<Integer>{ 1, 2 }, mock.requestedPages, 'Page 1 for the total, then API page 2');
   }
 
   /**
@@ -167,9 +171,9 @@ private class DogBreedPageLoaderTest {
     Test.stopTest();
 
     Assert.isTrue(page.breeds.isEmpty(), 'There is nothing beyond the last page');
-    Assert.areEqual(3, page.lastPage);
-    Assert.isNull(page.nextPage);
-    Assert.areEqual(new List<Integer>{ 1 }, mock.requestedPages);
+    Assert.areEqual(3, page.lastPage, 'The number of pages is still reported');
+    Assert.isNull(page.nextPage, 'There is no page after this one');
+    Assert.areEqual(new List<Integer>{ 1 }, mock.requestedPages, 'Only the callout for the total');
   }
 
   /**
@@ -181,8 +185,9 @@ private class DogBreedPageLoaderTest {
     Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.DogApiMock(200, '{"data":[]}'));
 
     Assert.areEqual(
-      'The Dog API did not say how many breeds it has, so the list cannot be sorted Z to A.',
-      errorMessageFromLoad('desc')
+      System.Label.DogBreeds_TotalUnknown,
+      errorMessageFromLoad('desc'),
+      'A missing total gives a readable message'
     );
   }
 
@@ -197,13 +202,13 @@ private class DogBreedPageLoaderTest {
 
     DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'asc', 'breed 199');
 
-    Assert.areEqual(1, page.breeds.size());
-    Assert.areEqual('Breed 199', page.breeds[0].name);
+    Assert.areEqual(1, page.breeds.size(), 'Only breed 199 matches');
+    Assert.areEqual('Breed 199', page.breeds[0].name, 'The match comes from the third API page');
     Assert.areEqual(1, page.totalRecords, 'The total counts the matches, not the whole list');
-    Assert.areEqual(1, page.lastPage);
-    Assert.isNull(page.nextPage);
-    Assert.areEqual(new List<Integer>{ 1, 2, 3 }, mock.requestedPages);
-    Assert.areEqual(new List<Integer>{ 100, 100, 100 }, mock.requestedSizes);
+    Assert.areEqual(1, page.lastPage, 'One page of matches');
+    Assert.isNull(page.nextPage, 'There is no page after the only one');
+    Assert.areEqual(new List<Integer>{ 1, 2, 3 }, mock.requestedPages, 'The whole list is read: three pages');
+    Assert.areEqual(new List<Integer>{ 100, 100, 100 }, mock.requestedSizes, 'Every page asks for 100 breeds');
   }
 
   /**
@@ -217,14 +222,14 @@ private class DogBreedPageLoaderTest {
     DogBreedController.BreedPage second = DogBreedPageLoader.load(2, 'asc', 'breed');
     DogBreedController.BreedPage third = DogBreedPageLoader.load(3, 'asc', 'breed');
 
-    Assert.areEqual(10, second.breeds.size());
-    Assert.areEqual('Breed 011', second.breeds[0].name);
-    Assert.areEqual(3, second.nextPage);
-    Assert.areEqual(3, second.lastPage);
-    Assert.areEqual(25, second.totalRecords);
-    Assert.areEqual(5, third.breeds.size());
-    Assert.areEqual('Breed 025', third.breeds[4].name);
-    Assert.isNull(third.nextPage);
+    Assert.areEqual(10, second.breeds.size(), 'Page 2 holds ten matches');
+    Assert.areEqual('Breed 011', second.breeds[0].name, 'Page 2 starts with match 11');
+    Assert.areEqual(3, second.nextPage, 'Page 3 comes after page 2');
+    Assert.areEqual(3, second.lastPage, 'Three pages for 25 matches');
+    Assert.areEqual(25, second.totalRecords, 'The total counts the matches');
+    Assert.areEqual(5, third.breeds.size(), 'Page 3 holds the last five matches');
+    Assert.areEqual('Breed 025', third.breeds[4].name, 'Page 3 ends with the last match');
+    Assert.isNull(third.nextPage, 'There is no page after page 3');
   }
 
   /**
@@ -237,10 +242,10 @@ private class DogBreedPageLoaderTest {
 
     DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'desc', 'breed');
 
-    Assert.areEqual(10, page.breeds.size());
-    Assert.areEqual('Breed 025', page.breeds[0].name);
-    Assert.areEqual('Breed 016', page.breeds[9].name);
-    Assert.areEqual(25, page.totalRecords);
+    Assert.areEqual(10, page.breeds.size(), 'A full page of ten matches');
+    Assert.areEqual('Breed 025', page.breeds[0].name, 'Z to A starts with the last match');
+    Assert.areEqual('Breed 016', page.breeds[9].name, 'The page ends with match 16');
+    Assert.areEqual(25, page.totalRecords, 'The total counts every match');
   }
 
   /**
@@ -253,11 +258,11 @@ private class DogBreedPageLoaderTest {
 
     DogBreedController.BreedPage page = DogBreedPageLoader.load(1, 'asc', 'zzz');
 
-    Assert.isTrue(page.breeds.isEmpty());
-    Assert.areEqual(0, page.totalRecords);
-    Assert.areEqual(1, page.currentPage);
-    Assert.areEqual(1, page.lastPage);
-    Assert.isNull(page.nextPage);
+    Assert.isTrue(page.breeds.isEmpty(), 'Nothing matches');
+    Assert.areEqual(0, page.totalRecords, 'No matches in total');
+    Assert.areEqual(1, page.currentPage, 'The page asked for');
+    Assert.areEqual(1, page.lastPage, 'There is always at least one page');
+    Assert.isNull(page.nextPage, 'There is no next page');
   }
 
   /**
@@ -270,9 +275,9 @@ private class DogBreedPageLoaderTest {
 
     DogBreedController.BreedPage page = DogBreedPageLoader.load(9, 'asc', 'breed');
 
-    Assert.isTrue(page.breeds.isEmpty());
-    Assert.areEqual(9, page.currentPage);
-    Assert.areEqual(3, page.lastPage);
+    Assert.isTrue(page.breeds.isEmpty(), 'There is nothing beyond the last page');
+    Assert.areEqual(9, page.currentPage, 'The page asked for is reported');
+    Assert.areEqual(3, page.lastPage, 'Three pages of matches');
   }
 
   /**
@@ -286,9 +291,9 @@ private class DogBreedPageLoaderTest {
     DogBreedController.BreedPage found = DogBreedPageLoader.load(1, 'asc', '  BREED 003 ');
     DogBreedController.BreedPage notFound = DogBreedPageLoader.load(1, 'asc', 'breed missing');
 
-    Assert.areEqual(1, found.breeds.size());
-    Assert.areEqual('Breed 003', found.breeds[0].name);
-    Assert.isTrue(notFound.breeds.isEmpty());
+    Assert.areEqual(1, found.breeds.size(), 'Capitals and spaces around the text do not matter');
+    Assert.areEqual('Breed 003', found.breeds[0].name, 'The match is breed 3');
+    Assert.isTrue(notFound.breeds.isEmpty(), 'Every word has to be found');
   }
 
   /**
@@ -327,7 +332,11 @@ private class DogBreedPageLoaderTest {
       message = error.getMessage();
     }
 
-    Assert.areEqual('The sort direction must be "asc" or "desc".', message);
+    Assert.areEqual(
+      String.format(System.Label.DogBreeds_SortDirectionInvalid, new List<Object>{ 'asc', 'desc' }),
+      message,
+      'An unknown direction gives a readable message'
+    );
     Assert.isTrue(mock.requestedPages.isEmpty(), 'No callout is made for a request that cannot be answered');
   }
 }

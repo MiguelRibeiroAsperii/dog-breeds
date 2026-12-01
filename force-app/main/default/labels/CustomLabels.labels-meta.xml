@@ -464,4 +464,100 @@
         <shortDescription>Error text when nothing better is known</shortDescription>
         <value>Unexpected error.</value>
     </labels>
+    <labels>
+        <fullName>DogBreeds_ApiUnreachable</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: the Dog API cannot be reached or does not answer in time</shortDescription>
+        <value>Could not reach the Dog API. Please try again.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ApiStatus</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: the Dog API answered with an error. {0}: the HTTP status code</shortDescription>
+        <value>The Dog API answered with status {0}. Please try again later.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ApiUnreadable</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: the answer of the Dog API is not valid JSON</shortDescription>
+        <value>The Dog API sent a response we could not read.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ApiListTooLong</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: searching all breeds would need too many callouts</shortDescription>
+        <value>The Dog API list is too long to search. Please browse the pages instead.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_SortDirectionInvalid</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: unknown sort direction. {0} and {1}: the two allowed values</shortDescription>
+        <value>The sort direction must be "{0}" or "{1}".</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_TotalUnknown</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: the Dog API gave no total, which sorting Z to A needs</shortDescription>
+        <value>The Dog API did not say how many breeds it has, so the list cannot be sorted Z to A.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_NoReadPermission</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: the user may not read Dog Breed records</shortDescription>
+        <value>You do not have permission to read Dog Breed records.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_NoDeletePermission</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: the user may not read the records to delete</shortDescription>
+        <value>You do not have permission to delete Dog Breed records.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_RowFailure</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: one row that failed. {0}: breed name, {1}: the reason</shortDescription>
+        <value>{0}: {1}</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_NamelessBreed</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: stands for the name of a row that has none</shortDescription>
+        <value>A breed without a name</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_NameRequired</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: reason a row without a name is not saved</shortDescription>
+        <value>the name is required</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_AlreadyExists</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: reason a breed is not saved twice</shortDescription>
+        <value>already exists in the org</value>
+    </labels>
 </CustomLabels>

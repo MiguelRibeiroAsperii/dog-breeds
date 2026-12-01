@@ -52,9 +52,9 @@ private class DogBreedControllerTest {
       DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'asc', null);
       Test.stopTest();
 
-      Assert.areEqual(3, page.breeds.size());
-      Assert.areEqual(1, page.currentPage);
-      Assert.areEqual(2, page.nextPage);
+      Assert.areEqual(3, page.breeds.size(), 'The page holds the breeds of the API page');
+      Assert.areEqual(1, page.currentPage, 'The current page comes from the API');
+      Assert.areEqual(2, page.nextPage, 'The next page comes from the API');
     }
   }
 
@@ -124,7 +124,7 @@ private class DogBreedControllerTest {
       message = errorMessageFromGetBreedPage();
     }
 
-    Assert.areEqual('You do not have permission to read Dog Breed records.', message);
+    Assert.areEqual(System.Label.DogBreeds_NoReadPermission, message, 'A user without access gets a readable message');
   }
 
   /**
@@ -141,8 +141,12 @@ private class DogBreedControllerTest {
         new List<DogBreedController.BreedRow>{ row }
       );
 
-      Assert.areEqual(1, result.successCount);
-      Assert.areEqual(1, [SELECT COUNT() FROM Dog_Breed__c WHERE External_Id__c = 'controller-create']);
+      Assert.areEqual(1, result.successCount, 'The row is created');
+      Assert.areEqual(
+        1,
+        [SELECT COUNT() FROM Dog_Breed__c WHERE External_Id__c = 'controller-create'],
+        'The record exists in the org'
+      );
     }
   }
 
@@ -161,8 +165,8 @@ private class DogBreedControllerTest {
     System.runAs(DogBreedTestSupport.manager()) {
       DogBreedController.ActionResult result = DogBreedController.deleteBreeds(new List<Id>{ existing.Id });
 
-      Assert.areEqual(1, result.successCount);
-      Assert.areEqual(0, [SELECT COUNT() FROM Dog_Breed__c WHERE Id = :existing.Id]);
+      Assert.areEqual(1, result.successCount, 'The record is deleted');
+      Assert.areEqual(0, [SELECT COUNT() FROM Dog_Breed__c WHERE Id = :existing.Id], 'The record is gone from the org');
     }
   }
 
@@ -182,9 +186,9 @@ private class DogBreedControllerTest {
       DogBreedController.BreedPage page = DogBreedController.getBreedPage(1, 'asc', 'breed 003');
       Test.stopTest();
 
-      Assert.areEqual(1, page.breeds.size());
+      Assert.areEqual(1, page.breeds.size(), 'The search finds one breed');
       Assert.areEqual(existing.Id, page.breeds[0].recordId, 'An existing breed carries its record id');
-      Assert.areEqual(1, page.totalRecords);
+      Assert.areEqual(1, page.totalRecords, 'The total counts the matches');
     }
   }
 }

@@ -12,6 +12,6 @@ private class DogBreedErrorsTest {
   static void buildKeepsTheMessage() {
     AuraHandledException error = DogBreedErrors.build('Could not reach the Dog API');
 
-    Assert.areEqual('Could not reach the Dog API', error.getMessage());
+    Assert.areEqual('Could not reach the Dog API', error.getMessage(), 'The browser and Apex see the same message');
   }
 }

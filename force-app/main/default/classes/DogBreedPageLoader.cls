@@ -56,7 +56,9 @@ public with sharing class DogBreedPageLoader {
   // than guessing an order
   private static void requireKnownDirection(String sortDirection) {
     if (!String.isBlank(sortDirection) && sortDirection != ASCENDING && sortDirection != DESCENDING) {
-      throw DogBreedErrors.build('The sort direction must be "' + ASCENDING + '" or "' + DESCENDING + '".');
+      throw DogBreedErrors.build(
+        String.format(System.Label.DogBreeds_SortDirectionInvalid, new List<Object>{ ASCENDING, DESCENDING })
+      );
     }
   }
 
@@ -121,9 +123,7 @@ public with sharing class DogBreedPageLoader {
     DogBreedController.BreedPage firstApiPage = DogApiClient.getPage(1);
     Integer total = firstApiPage.totalRecords;
     if (total == null) {
-      throw DogBreedErrors.build(
-        'The Dog API did not say how many breeds it has, so the list cannot be sorted Z to A.'
-      );
+      throw DogBreedErrors.build(System.Label.DogBreeds_TotalUnknown);
     }
 
     // The page we build carries the same paging numbers as an API page, worked out here

@@ -27,8 +27,8 @@ private class DogBreedRepositoryTest {
       // "api-3" was never created, and "api-2" was not asked for
       Map<String, Id> found = DogBreedRepository.findExisting(new Set<String>{ 'api-1', 'api-3' });
 
-      Assert.areEqual(1, found.size());
-      Assert.areEqual(akita.Id, found.get('api-1'));
+      Assert.areEqual(1, found.size(), 'Only the breed that exists and was asked for');
+      Assert.areEqual(akita.Id, found.get('api-1'), 'The breed comes back with its record id');
       Assert.isFalse(found.containsKey('api-3'), 'A breed that does not exist is not in the result');
     }
   }
@@ -38,7 +38,7 @@ private class DogBreedRepositoryTest {
    */
   @IsTest
   static void findExistingHandlesEmptyInput() {
-    Assert.isTrue(DogBreedRepository.findExisting(new Set<String>()).isEmpty());
+    Assert.isTrue(DogBreedRepository.findExisting(new Set<String>()).isEmpty(), 'No ids, no result');
   }
 
   /**
@@ -59,7 +59,7 @@ private class DogBreedRepositoryTest {
     }
 
     // If nothing was thrown, the message is still null and this assertion fails
-    Assert.areEqual('You do not have permission to read Dog Breed records.', message);
+    Assert.areEqual(System.Label.DogBreeds_NoReadPermission, message, 'A user without access gets a readable message');
   }
 
   /**
@@ -98,9 +98,9 @@ private class DogBreedRepositoryTest {
     System.runAs(DogBreedTestSupport.manager()) {
       DogBreedController.ActionResult result = DogBreedRepository.createBreeds(newRows);
 
-      Assert.areEqual(2, result.successCount);
-      Assert.areEqual(0, result.failureCount);
-      Assert.isTrue(result.errors.isEmpty());
+      Assert.areEqual(2, result.successCount, 'Both rows are created');
+      Assert.areEqual(0, result.failureCount, 'No row fails');
+      Assert.isTrue(result.errors.isEmpty(), 'There is no reason to report');
 
       // The rounding breed has every field filled
       Dog_Breed__c rounding = [
@@ -115,13 +115,13 @@ private class DogBreedRepositoryTest {
         FROM Dog_Breed__c
         WHERE External_Id__c = :rows[1].externalId
       ];
-      Assert.areEqual('Sample Rounding Breed', rounding.Name);
-      Assert.areEqual(rows[1].description, rounding.Description__c);
-      Assert.areEqual(14.0, rounding.Average_Lifespan__c);
-      Assert.areEqual(25.3, rounding.Male_Average_Weight__c);
-      Assert.areEqual(21.5, rounding.Female_Average_Weight__c);
-      Assert.isFalse(rounding.Hypoallergenic__c);
-      Assert.areEqual('Portugal', rounding.Origin__c);
+      Assert.areEqual('Sample Rounding Breed', rounding.Name, 'The name is saved');
+      Assert.areEqual(rows[1].description, rounding.Description__c, 'The description is saved');
+      Assert.areEqual(14.0, rounding.Average_Lifespan__c, 'The lifespan midpoint is saved');
+      Assert.areEqual(25.3, rounding.Male_Average_Weight__c, 'The male weight midpoint is saved');
+      Assert.areEqual(21.5, rounding.Female_Average_Weight__c, 'The female weight midpoint is saved');
+      Assert.isFalse(rounding.Hypoallergenic__c, 'The hypoallergenic flag is saved');
+      Assert.areEqual('Portugal', rounding.Origin__c, 'The country of origin is saved');
 
       // The sparse breed is saved with its missing values left empty
       Dog_Breed__c sparse = [
@@ -129,8 +129,8 @@ private class DogBreedRepositoryTest {
         FROM Dog_Breed__c
         WHERE External_Id__c = :rows[2].externalId
       ];
-      Assert.isNull(sparse.Average_Lifespan__c);
-      Assert.isNull(sparse.Origin__c);
+      Assert.isNull(sparse.Average_Lifespan__c, 'A missing lifespan stays empty');
+      Assert.isNull(sparse.Origin__c, 'A missing origin stays empty');
     }
   }
 
@@ -146,9 +146,16 @@ private class DogBreedRepositoryTest {
     System.runAs(DogBreedTestSupport.manager()) {
       DogBreedController.ActionResult result = DogBreedRepository.createBreeds(mixedRows);
 
-      Assert.areEqual(1, result.successCount);
-      Assert.areEqual(1, result.failureCount);
-      Assert.areEqual('Affenpinscher: already exists in the org', result.errors[0]);
+      Assert.areEqual(1, result.successCount, 'The breed that is not a duplicate is created');
+      Assert.areEqual(1, result.failureCount, 'The duplicate is reported as failed');
+      Assert.areEqual(
+        String.format(
+          System.Label.DogBreeds_RowFailure,
+          new List<Object>{ 'Affenpinscher', System.Label.DogBreeds_AlreadyExists }
+        ),
+        result.errors[0],
+        'The duplicate is named, with a plain reason'
+      );
       Assert.areEqual(
         1,
         [SELECT COUNT() FROM Dog_Breed__c WHERE External_Id__c = :rows[1].externalId],
@@ -175,8 +182,16 @@ private class DogBreedRepositoryTest {
 
       Assert.areEqual(1, result.successCount, 'The row is saved, not rejected');
       Dog_Breed__c saved = [SELECT Name, Description__c FROM Dog_Breed__c WHERE External_Id__c = 'long-text-breed'];
-      Assert.areEqual(80, saved.Name.length(), 'The name fits its 80 characters');
-      Assert.areEqual(5000, saved.Description__c.length(), 'The description fits its 5000 characters');
+      Assert.areEqual(
+        Dog_Breed__c.Name.getDescribe().getLength(),
+        saved.Name.length(),
+        'The name is cut to the length of its field'
+      );
+      Assert.areEqual(
+        Dog_Breed__c.Description__c.getDescribe().getLength(),
+        saved.Description__c.length(),
+        'The description is cut to the length of its field'
+      );
     }
   }
 
@@ -194,9 +209,18 @@ private class DogBreedRepositoryTest {
         new List<DogBreedController.BreedRow>{ row }
       );
 
-      Assert.areEqual(0, result.successCount);
-      Assert.areEqual(1, result.failureCount);
-      Assert.isTrue(result.errors[0].startsWith('A breed without a name: '), 'The message says which row failed');
+      Assert.areEqual(0, result.successCount, 'Nothing is created');
+      Assert.areEqual(1, result.failureCount, 'The nameless row is reported as failed');
+      Assert.isTrue(
+        result.errors[0]
+          .startsWith(
+            String.format(
+              System.Label.DogBreeds_RowFailure,
+              new List<Object>{ System.Label.DogBreeds_NamelessBreed, '' }
+            )
+          ),
+        'The message says which row failed'
+      );
     }
   }
 
@@ -216,10 +240,24 @@ private class DogBreedRepositoryTest {
         new List<DogBreedController.BreedRow>{ nameless, duplicate }
       );
 
-      Assert.areEqual(0, result.successCount);
-      Assert.areEqual(2, result.failureCount);
-      Assert.areEqual('A breed without a name: the name is required', result.errors[0]);
-      Assert.areEqual('Affenpinscher: already exists in the org', result.errors[1]);
+      Assert.areEqual(0, result.successCount, 'Nothing is created');
+      Assert.areEqual(2, result.failureCount, 'Both rows are reported as failed');
+      Assert.areEqual(
+        String.format(
+          System.Label.DogBreeds_RowFailure,
+          new List<Object>{ System.Label.DogBreeds_NamelessBreed, System.Label.DogBreeds_NameRequired }
+        ),
+        result.errors[0],
+        'The first reason belongs to the nameless row'
+      );
+      Assert.areEqual(
+        String.format(
+          System.Label.DogBreeds_RowFailure,
+          new List<Object>{ 'Affenpinscher', System.Label.DogBreeds_AlreadyExists }
+        ),
+        result.errors[1],
+        'The second reason belongs to the duplicate'
+      );
     }
   }
 
@@ -232,8 +270,8 @@ private class DogBreedRepositoryTest {
     DogBreedController.ActionResult missing = DogBreedRepository.createBreeds(null);
     DogBreedController.ActionResult empty = DogBreedRepository.createBreeds(new List<DogBreedController.BreedRow>());
 
-    Assert.areEqual(0, missing.successCount + missing.failureCount);
-    Assert.areEqual(0, empty.successCount + empty.failureCount);
+    Assert.areEqual(0, missing.successCount + missing.failureCount, 'A missing list changes nothing');
+    Assert.areEqual(0, empty.successCount + empty.failureCount, 'An empty list changes nothing');
   }
 
   /**
@@ -250,8 +288,8 @@ private class DogBreedRepositoryTest {
       result = DogBreedRepository.createBreeds(new List<DogBreedController.BreedRow>{ row });
     }
 
-    Assert.areEqual(0, result.successCount);
-    Assert.areEqual(1, result.failureCount);
+    Assert.areEqual(0, result.successCount, 'Nothing is created without permission');
+    Assert.areEqual(1, result.failureCount, 'The row is reported as failed');
     Assert.areEqual(
       0,
       [SELECT COUNT() FROM Dog_Breed__c WHERE External_Id__c = :row.externalId],
@@ -276,11 +314,11 @@ private class DogBreedRepositoryTest {
         new List<Id>{ breeds[0].Id, breeds[1].Id }
       );
 
-      Assert.areEqual(2, result.successCount);
-      Assert.areEqual(0, result.failureCount);
+      Assert.areEqual(2, result.successCount, 'Both given records are deleted');
+      Assert.areEqual(0, result.failureCount, 'No record fails');
       List<Dog_Breed__c> remaining = [SELECT Name FROM Dog_Breed__c WHERE External_Id__c LIKE 'api-d%'];
-      Assert.areEqual(1, remaining.size());
-      Assert.areEqual('Collie', remaining[0].Name);
+      Assert.areEqual(1, remaining.size(), 'Only the record not asked for remains');
+      Assert.areEqual('Collie', remaining[0].Name, 'The remaining record is the third one');
     }
   }
 
@@ -296,8 +334,8 @@ private class DogBreedRepositoryTest {
     System.runAs(DogBreedTestSupport.manager()) {
       DogBreedController.ActionResult result = DogBreedRepository.deleteBreeds(new List<Id>{ unrelated.Id });
 
-      Assert.areEqual(0, result.successCount);
-      Assert.areEqual(0, result.failureCount);
+      Assert.areEqual(0, result.successCount, 'An id of another object deletes nothing');
+      Assert.areEqual(0, result.failureCount, 'An id of another object is not a failure');
     }
     Assert.areEqual(1, [SELECT COUNT() FROM Account WHERE Id = :unrelated.Id], 'The account is untouched');
   }
@@ -315,8 +353,8 @@ private class DogBreedRepositoryTest {
 
       DogBreedController.ActionResult result = DogBreedRepository.deleteBreeds(new List<Id>{ gone.Id });
 
-      Assert.areEqual(0, result.successCount);
-      Assert.areEqual(0, result.failureCount);
+      Assert.areEqual(0, result.successCount, 'A record that no longer exists deletes nothing');
+      Assert.areEqual(0, result.failureCount, 'A record that no longer exists is not a failure');
     }
   }
 
@@ -329,8 +367,8 @@ private class DogBreedRepositoryTest {
     DogBreedController.ActionResult missing = DogBreedRepository.deleteBreeds(null);
     DogBreedController.ActionResult empty = DogBreedRepository.deleteBreeds(new List<Id>());
 
-    Assert.areEqual(0, missing.successCount + missing.failureCount);
-    Assert.areEqual(0, empty.successCount + empty.failureCount);
+    Assert.areEqual(0, missing.successCount + missing.failureCount, 'A missing list changes nothing');
+    Assert.areEqual(0, empty.successCount + empty.failureCount, 'An empty list changes nothing');
   }
 
   /**
@@ -357,7 +395,11 @@ private class DogBreedRepositoryTest {
     }
 
     // If nothing was thrown, the message is still null and this assertion fails
-    Assert.areEqual('You do not have permission to delete Dog Breed records.', message);
+    Assert.areEqual(
+      System.Label.DogBreeds_NoDeletePermission,
+      message,
+      'A user without access gets a readable message'
+    );
     Assert.areEqual(1, [SELECT COUNT() FROM Dog_Breed__c WHERE Id = :existing.Id], 'The record is still there');
   }
 
@@ -380,9 +422,13 @@ private class DogBreedRepositoryTest {
       result = DogBreedRepository.deleteBreeds(new List<Id>{ existing.Id });
     }
 
-    Assert.areEqual(0, result.successCount);
-    Assert.areEqual(1, result.failureCount);
-    Assert.isTrue(result.errors[0].startsWith('Affenpinscher: '), 'The message names the breed');
+    Assert.areEqual(0, result.successCount, 'Nothing is deleted without permission');
+    Assert.areEqual(1, result.failureCount, 'The record is reported as failed');
+    Assert.isTrue(
+      result.errors[0]
+        .startsWith(String.format(System.Label.DogBreeds_RowFailure, new List<Object>{ 'Affenpinscher', '' })),
+      'The message names the breed'
+    );
     Assert.areEqual(1, [SELECT COUNT() FROM Dog_Breed__c WHERE Id = :existing.Id], 'The record is still there');
   }
 
@@ -401,15 +447,23 @@ private class DogBreedRepositoryTest {
     }
 
     System.runAs(DogBreedTestSupport.manager()) {
-      Assert.areEqual(200, DogBreedRepository.createBreeds(rows).successCount);
+      Assert.areEqual(200, DogBreedRepository.createBreeds(rows).successCount, 'All 200 rows are created in one call');
 
       Map<Id, Dog_Breed__c> created = new Map<Id, Dog_Breed__c>(
         [SELECT Id FROM Dog_Breed__c WHERE External_Id__c LIKE 'bulk-%']
       );
-      Assert.areEqual(200, created.size());
+      Assert.areEqual(200, created.size(), 'All 200 records exist');
 
-      Assert.areEqual(200, DogBreedRepository.deleteBreeds(new List<Id>(created.keySet())).successCount);
-      Assert.areEqual(0, [SELECT COUNT() FROM Dog_Breed__c WHERE External_Id__c LIKE 'bulk-%']);
+      Assert.areEqual(
+        200,
+        DogBreedRepository.deleteBreeds(new List<Id>(created.keySet())).successCount,
+        'All 200 records are deleted in one call'
+      );
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM Dog_Breed__c WHERE External_Id__c LIKE 'bulk-%'],
+        'No record of the batch remains'
+      );
     }
   }
 }

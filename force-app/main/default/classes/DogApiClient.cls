@@ -120,7 +120,7 @@ public with sharing class DogApiClient {
     // The API leaves "next" out on the last page, which ends the loop
     while (pageNumber != null) {
       if (callouts == MAX_FULL_LIST_CALLOUTS) {
-        throw DogBreedErrors.build('The Dog API list is too long to search. Please browse the pages instead.');
+        throw DogBreedErrors.build(System.Label.DogBreeds_ApiListTooLong);
       }
       DogBreedController.BreedPage page = getPage(pageNumber, FULL_LIST_PAGE_SIZE);
       callouts++;
@@ -141,7 +141,7 @@ public with sharing class DogApiClient {
       return parse(body);
     } catch (JSONException error) {
       System.debug(LoggingLevel.ERROR, 'Dog API response could not be parsed: ' + error.getMessage());
-      throw DogBreedErrors.build('The Dog API sent a response we could not read.');
+      throw DogBreedErrors.build(System.Label.DogBreeds_ApiUnreadable);
     }
   }
 
@@ -163,13 +163,14 @@ public with sharing class DogApiClient {
     } catch (CalloutException error) {
       // The technical detail goes to the debug log, the user gets a short message
       System.debug(LoggingLevel.ERROR, 'Dog API callout failed: ' + error.getMessage());
-      throw DogBreedErrors.build('Could not reach the Dog API. Please try again.');
+      throw DogBreedErrors.build(System.Label.DogBreeds_ApiUnreachable);
     }
 
     // Anything but 200 means the API did not give us a page
     if (response.getStatusCode() != 200) {
+      // The code is passed as text, so String.format does not write it with a thousands separator
       throw DogBreedErrors.build(
-        'The Dog API answered with status ' + response.getStatusCode() + '. Please try again later.'
+        String.format(System.Label.DogBreeds_ApiStatus, new List<Object>{ String.valueOf(response.getStatusCode()) })
       );
     }
     return response.getBody();

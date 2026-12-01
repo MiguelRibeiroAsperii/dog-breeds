@@ -45,18 +45,18 @@ private class DogApiClientTest {
     DogBreedController.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage'));
 
     // The saved first page holds three breeds
-    Assert.areEqual(3, page.breeds.size());
+    Assert.areEqual(3, page.breeds.size(), 'The saved first page holds three breeds');
 
     // The first is a real breed with every field present
     DogBreedController.BreedRow row = page.breeds[0];
-    Assert.areEqual(DogBreedTestSupport.AFFENPINSCHER_ID, row.externalId);
-    Assert.areEqual('Affenpinscher', row.name);
+    Assert.areEqual(DogBreedTestSupport.AFFENPINSCHER_ID, row.externalId, 'The API id becomes the external id');
+    Assert.areEqual('Affenpinscher', row.name, 'The name is copied as it is');
     Assert.isTrue(row.description.startsWith('The Affenpinscher'), 'The description is copied');
     Assert.areEqual(15.0, row.averageLifespan, '(14 + 16) / 2');
     Assert.areEqual(5.0, row.maleAverageWeight, '(4 + 6) / 2');
     Assert.areEqual(5.0, row.femaleAverageWeight, '(4 + 6) / 2');
-    Assert.isTrue(row.hypoallergenic);
-    Assert.areEqual('Germany', row.originCountry);
+    Assert.isTrue(row.hypoallergenic, 'The API marks the Affenpinscher as hypoallergenic');
+    Assert.areEqual('Germany', row.originCountry, 'The country of origin is copied');
     Assert.isNull(row.recordId, 'Matching against the org happens in getBreedPage');
   }
 
@@ -71,8 +71,8 @@ private class DogApiClientTest {
     Assert.areEqual(14.0, row.averageLifespan, '(12 + 15) / 2 = 13.5 rounds half up to 14');
     Assert.areEqual(25.3, row.maleAverageWeight, '(20 + 30.5) / 2 = 25.25 rounds half up to 25.3');
     Assert.areEqual(21.5, row.femaleAverageWeight, '(18 + 25) / 2');
-    Assert.isFalse(row.hypoallergenic);
-    Assert.areEqual('Portugal', row.originCountry);
+    Assert.isFalse(row.hypoallergenic, 'This breed is not hypoallergenic');
+    Assert.areEqual('Portugal', row.originCountry, 'The country of origin is copied');
   }
 
   /**
@@ -84,11 +84,11 @@ private class DogApiClientTest {
     DogBreedController.BreedRow row = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage')).breeds[2];
 
     // The name is there, everything else the API left out stays empty
-    Assert.areEqual('Sample Sparse Breed', row.name);
-    Assert.isNull(row.averageLifespan);
-    Assert.isNull(row.maleAverageWeight);
-    Assert.isNull(row.femaleAverageWeight);
-    Assert.isNull(row.originCountry);
+    Assert.areEqual('Sample Sparse Breed', row.name, 'The name is copied even when the rest is missing');
+    Assert.isNull(row.averageLifespan, 'No lifespan range means no average');
+    Assert.isNull(row.maleAverageWeight, 'No male weight range means no average');
+    Assert.isNull(row.femaleAverageWeight, 'No female weight range means no average');
+    Assert.isNull(row.originCountry, 'No origin means no country');
     Assert.isFalse(row.hypoallergenic, 'A missing flag is saved as false');
   }
 
@@ -100,10 +100,10 @@ private class DogApiClientTest {
   static void parseReadsPagingOnTheFirstPage() {
     DogBreedController.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiFirstPage'));
 
-    Assert.areEqual(1, page.currentPage);
-    Assert.areEqual(2, page.nextPage);
-    Assert.areEqual(29, page.lastPage);
-    Assert.areEqual(283, page.totalRecords);
+    Assert.areEqual(1, page.currentPage, 'The page asked for');
+    Assert.areEqual(2, page.nextPage, 'The API names the next page');
+    Assert.areEqual(29, page.lastPage, 'The API names the last page');
+    Assert.areEqual(283, page.totalRecords, 'The total number of breeds');
   }
 
   /**
@@ -114,11 +114,11 @@ private class DogApiClientTest {
   static void parseHandlesTheLastPageWithoutNextAndLast() {
     DogBreedController.BreedPage page = DogApiClient.parse(DogBreedTestSupport.fixture('DogApiLastPage'));
 
-    Assert.areEqual(1, page.breeds.size());
-    Assert.areEqual(29, page.currentPage);
+    Assert.areEqual(1, page.breeds.size(), 'The last page holds one breed');
+    Assert.areEqual(29, page.currentPage, 'The page asked for');
     Assert.isNull(page.nextPage, 'There is no page after the last one');
     Assert.areEqual(29, page.lastPage, 'The API sends no "last", so it is the current page');
-    Assert.areEqual(283, page.totalRecords);
+    Assert.areEqual(283, page.totalRecords, 'The total number of breeds');
     Assert.areEqual(11.0, page.breeds[0].averageLifespan, '(10 + 12) / 2');
   }
 
@@ -133,8 +133,8 @@ private class DogApiClientTest {
     );
 
     Assert.isTrue(page.breeds.isEmpty(), 'There are no breeds, but the list exists');
-    Assert.areEqual(1, page.currentPage);
-    Assert.areEqual(283, page.totalRecords);
+    Assert.areEqual(1, page.currentPage, 'The paging numbers are still read');
+    Assert.areEqual(283, page.totalRecords, 'The total is still read');
   }
 
   /**
@@ -145,12 +145,12 @@ private class DogApiClientTest {
   static void parseHandlesAResponseWithoutPaging() {
     DogBreedController.BreedPage page = DogApiClient.parse('{"data":[{"id":"plain-1","attributes":{"name":"Plain"}}]}');
 
-    Assert.areEqual(1, page.breeds.size());
-    Assert.areEqual('Plain', page.breeds[0].name);
-    Assert.isNull(page.currentPage);
-    Assert.isNull(page.nextPage);
-    Assert.isNull(page.lastPage);
-    Assert.isNull(page.totalRecords);
+    Assert.areEqual(1, page.breeds.size(), 'The breed is still read');
+    Assert.areEqual('Plain', page.breeds[0].name, 'The name is copied');
+    Assert.isNull(page.currentPage, 'Without a paging block there is no current page');
+    Assert.isNull(page.nextPage, 'Without a paging block there is no next page');
+    Assert.isNull(page.lastPage, 'Without a paging block there is no last page');
+    Assert.isNull(page.totalRecords, 'Without a paging block there is no total');
   }
 
   /**
@@ -165,9 +165,9 @@ private class DogApiClientTest {
 
     DogBreedController.BreedPage page = DogApiClient.getPage(1);
 
-    Assert.areEqual(3, page.breeds.size());
-    Assert.areEqual(1, page.currentPage);
-    Assert.areEqual(2, page.nextPage);
+    Assert.areEqual(3, page.breeds.size(), 'The page holds the three breeds of the answer');
+    Assert.areEqual(1, page.currentPage, 'The current page comes from the answer');
+    Assert.areEqual(2, page.nextPage, 'The next page comes from the answer');
   }
 
   /**
@@ -184,8 +184,12 @@ private class DogApiClientTest {
 
     DogApiClient.getPage(3);
 
-    Assert.areEqual('callout:Dog_API/breeds?page[number]=3&page[size]=10', mock.lastRequest.getEndpoint());
-    Assert.areEqual('GET', mock.lastRequest.getMethod());
+    Assert.areEqual(
+      'callout:Dog_API/breeds?page[number]=3&page[size]=10',
+      mock.lastRequest.getEndpoint(),
+      'Page number 3 and size 10, through the Named Credential'
+    );
+    Assert.areEqual('GET', mock.lastRequest.getMethod(), 'Reading a page is a GET');
   }
 
   /**
@@ -196,7 +200,11 @@ private class DogApiClientTest {
   static void getPageFailsOnAnErrorStatus() {
     Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.DogApiMock(500, '{}'));
 
-    Assert.areEqual('The Dog API answered with status 500. Please try again later.', errorMessageFromGetPage());
+    Assert.areEqual(
+      String.format(System.Label.DogBreeds_ApiStatus, new List<Object>{ '500' }),
+      errorMessageFromGetPage(),
+      'The message names the status'
+    );
   }
 
   /**
@@ -207,7 +215,11 @@ private class DogApiClientTest {
   static void getPageFailsOnUnreadableJson() {
     Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.DogApiMock(200, 'this is not json'));
 
-    Assert.areEqual('The Dog API sent a response we could not read.', errorMessageFromGetPage());
+    Assert.areEqual(
+      System.Label.DogBreeds_ApiUnreadable,
+      errorMessageFromGetPage(),
+      'Unreadable JSON gives a readable message'
+    );
   }
 
   /**
@@ -218,7 +230,11 @@ private class DogApiClientTest {
   static void getPageFailsWhenTheApiIsUnreachable() {
     Test.setMock(HttpCalloutMock.class, new DogBreedTestSupport.DogApiMock(0, null).unreachable());
 
-    Assert.areEqual('Could not reach the Dog API. Please try again.', errorMessageFromGetPage());
+    Assert.areEqual(
+      System.Label.DogBreeds_ApiUnreachable,
+      errorMessageFromGetPage(),
+      'A network failure gives a readable message'
+    );
   }
 
   /**
@@ -232,11 +248,11 @@ private class DogApiClientTest {
 
     List<DogBreedController.BreedRow> breeds = DogApiClient.getAllBreeds();
 
-    Assert.areEqual(250, breeds.size());
-    Assert.areEqual('Breed 001', breeds[0].name);
-    Assert.areEqual('Breed 250', breeds[249].name);
-    Assert.areEqual(new List<Integer>{ 1, 2, 3 }, mock.requestedPages);
-    Assert.areEqual(new List<Integer>{ 100, 100, 100 }, mock.requestedSizes);
+    Assert.areEqual(250, breeds.size(), 'Every breed of every page is returned');
+    Assert.areEqual('Breed 001', breeds[0].name, 'The first breed comes first');
+    Assert.areEqual('Breed 250', breeds[249].name, 'The last breed comes last');
+    Assert.areEqual(new List<Integer>{ 1, 2, 3 }, mock.requestedPages, 'Three pages, one after the other');
+    Assert.areEqual(new List<Integer>{ 100, 100, 100 }, mock.requestedSizes, 'Every page asks for 100 breeds');
   }
 
   /**
@@ -257,7 +273,11 @@ private class DogApiClientTest {
       message = error.getMessage();
     }
 
-    Assert.areEqual('The Dog API list is too long to search. Please browse the pages instead.', message);
+    Assert.areEqual(
+      System.Label.DogBreeds_ApiListTooLong,
+      message,
+      'The loop stops at the limit with a readable message'
+    );
   }
 
   /**
@@ -275,6 +295,10 @@ private class DogApiClientTest {
       message = error.getMessage();
     }
 
-    Assert.areEqual('The Dog API answered with status 500. Please try again later.', message);
+    Assert.areEqual(
+      String.format(System.Label.DogBreeds_ApiStatus, new List<Object>{ '500' }),
+      message,
+      'The status of the failed page reaches the user'
+    );
   }
 }

@@ -153,6 +153,9 @@ flowchart LR
   so two quick clicks can never show the older page.
 - **Apex classes sent back from the browser need getters and setters** on every field, as well as `@AuraEnabled`. Without
   them the rows arrive empty. The data classes in `DogBreedController` explain this.
+- **Every text is a Custom Label.** The page's texts (category `DogBreeds`) and the messages Apex sends (category
+  `DogBreedsApex`) are 70 labels, so the app can be translated in Setup without touching the code. Texts with values
+  have numbered placeholders ("{0} breeds created") and are whole sentences, so a translation can reorder them.
 - **Bulk actions report each row.** `Database.insert` and `Database.delete` run with partial success, so one bad row does not
   stop the others, and the result carries the counts and the reasons.
 - **Navigate to record shows no spinner and no toast.** Create and delete change data and wait for the server, so they
@@ -161,8 +164,6 @@ flowchart LR
 
 ## Known limits and next steps
 
-- The error messages Apex sends to the page are still written in the Apex code, in English. The page's own texts are
-  already Custom Labels; moving the Apex messages to the same labels is the next step for translation.
 - Each page change inside a search of all breeds repeats the full read of the list. Caching the list (for example in
   Platform Cache) would remove those callouts; it was left out to keep the design simple.
 - Both searches match the breed name only. Searching the description or the origin would be a small change in

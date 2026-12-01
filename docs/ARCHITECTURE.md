@@ -118,7 +118,7 @@ class, cannot use the Dog API connection and cannot read or change the records (
 | LWC                 | `dogBreedPagination`                     | The footer: Previous, Next, page field                                         |
 | LWC                 | `dogBreedUtils`                          | Shared functions (error text, toasts, search rule); no template                |
 | LWC                 | `dogBreedLabels`                         | Every text of the components, from Custom Labels; no template                  |
-| Custom labels       | `DogBreeds_*` (58, category DogBreeds)   | The texts of the page, translatable in Setup without code changes              |
+| Custom labels       | `DogBreeds_*` (70)                       | 58 page texts (category DogBreeds), 12 Apex messages (DogBreedsApex)           |
 | Apex                | `DogBreedController`                     | The only class the browser calls; holds the data classes                       |
 | Apex                | `DogBreedPageLoader`                     | Builds the page asked for: A to Z, Z to A, or search results                   |
 | Apex                | `DogApiClient`                           | Callout to the Dog API and JSON parsing                                        |
@@ -506,20 +506,22 @@ flowchart TB
 | API JSON                                | `BreedRow`               | Rule                                            | `Dog_Breed__c`             |
 | --------------------------------------- | ------------------------ | ----------------------------------------------- | -------------------------- |
 | `data[].id`                             | `externalId`             | as is                                           | `External_Id__c`           |
-| `attributes.name`                       | `name`                   | as is; required to create; cut to 80 characters | `Name`                     |
-| `attributes.description`                | `description`            | as is; cut to 5,000 characters                  | `Description__c`           |
+| `attributes.name`                       | `name`                   | as is; required to create; cut to fit the field | `Name`                     |
+| `attributes.description`                | `description`            | as is; cut to fit the field                     | `Description__c`           |
 | `attributes.life.min` / `.max`          | `averageLifespan`        | (min + max) / 2, rounded half up, 0 decimals    | `Average_Lifespan__c`      |
 | `attributes.male_weight.min` / `.max`   | `maleAverageWeight`      | (min + max) / 2, rounded half up, 1 decimal     | `Male_Average_Weight__c`   |
 | `attributes.female_weight.min` / `.max` | `femaleAverageWeight`    | (min + max) / 2, rounded half up, 1 decimal     | `Female_Average_Weight__c` |
 | `attributes.hypoallergenic`             | `hypoallergenic`         | missing counts as false                         | `Hypoallergenic__c`        |
-| `attributes.origin.country`             | `originCountry`          | as is; cut to 80 characters                     | `Origin__c`                |
+| `attributes.origin.country`             | `originCountry`          | as is; cut to fit the field                     | `Origin__c`                |
 | `meta.pagination.current`               | `BreedPage.currentPage`  |                                                 |                            |
 | `meta.pagination.next`                  | `BreedPage.nextPage`     | missing on the last page                        |                            |
 | `meta.pagination.last`                  | `BreedPage.lastPage`     | missing on the last page, so `current` is used  |                            |
 | `meta.pagination.records`               | `BreedPage.totalRecords` |                                                 |                            |
 
 A midpoint is empty when the API gives no range or only one end of it. Text that is too long for its field is cut
-with "..." at the end, so a long text never makes a row fail.
+with "..." at the end, so a long text never makes a row fail. The lengths (80 for the name and the origin, 5,000 for
+the description) are not written in the code: `DogBreedRepository` reads them from the object with
+`Dog_Breed__c.Name.getDescribe().getLength()`, so a field that gets longer or shorter needs no code change.
 
 ---
 
@@ -1049,10 +1051,18 @@ flowchart LR
 `DogBreedErrors.build` both creates the `AuraHandledException` with the message and calls `setMessage`, so the
 message is the same in the browser and inside Apex (which the tests rely on). The user never sees a stack trace.
 
+Every message comes from a Custom Label in the `DogBreedsApex` category, read with `System.Label.DogBreeds_...`.
+Messages with a value use `String.format`, for example
+`String.format(System.Label.DogBreeds_ApiStatus, new List<Object>{ '500' })`. `String.format` treats a single quote in
+the label as special, so the labels avoid it; a translation that needs one writes it twice (`''`). The tests compare
+with the labels too, so a translated org runs them without failures.
+
 A failed **row** is not an exception: it is counted in `ActionResult` and its reason is added to `errors`, so the other
 rows still go through.
 
 ### 7.2 Every message the user can see
+
+Each message below is a Custom Label; the table shows its English text.
 
 | Where                                | Situation                                | Message                                                                              | Detail logged |
 | ------------------------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------ | ------------- |
@@ -1148,6 +1158,10 @@ flowchart LR
 No test reaches the real Dog API or a real org: Apex tests use `HttpCalloutMock`, and Jest replaces the Apex methods
 with mocks.
 
+Every one of the 208 Apex assertions carries a failure message ("Page 2 starts with breed 15", "Nothing is created
+without permission"), so a failing test says what it expected without anyone having to read the code. Messages are
+compared with the Custom Labels, not with English text, so the tests also pass in a translated org.
+
 ### 9.2 What the tests prove, per layer
 
 | Layer                | Examples of what is checked                                                                                                         |
@@ -1204,7 +1218,7 @@ force-app/main/default
 │   ├── dogBreedPagination/                        the footer (with __tests__)
 │   ├── dogBreedUtils/                             shared helpers (with __tests__)
 │   └── dogBreedLabels/                            the texts, from Custom Labels (with __tests__)
-├── labels/CustomLabels.labels-meta.xml            the 58 texts of the page
+├── labels/CustomLabels.labels-meta.xml            the 70 texts: 58 of the page, 12 Apex messages
 ├── objects/Dog_Breed__c/                          object, 7 custom fields, All list view
 ├── permissionsets/Dog_Breed_Manager.*             all access in one place
 ├── staticresources/DogApiFirstPage.*, DogApiLastPage.*   saved API answers for the tests

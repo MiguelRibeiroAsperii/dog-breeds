@@ -5,6 +5,12 @@
  * technical cause behind the friendly message the user gets.
  */
 public with sharing class DogBreedRepository {
+  // The lengths of the text fields, read from the object itself, so a field that gets longer or shorter never needs
+  // a change here
+  private static final Integer NAME_LENGTH = Dog_Breed__c.Name.getDescribe().getLength();
+  private static final Integer DESCRIPTION_LENGTH = Dog_Breed__c.Description__c.getDescribe().getLength();
+  private static final Integer ORIGIN_LENGTH = Dog_Breed__c.Origin__c.getDescribe().getLength();
+
   /**
    * @description Finds which of the given Dog API ids already exist as Dog Breed records.
    * @param externalIds The Dog API ids to look up.
@@ -32,7 +38,7 @@ public with sharing class DogBreedRepository {
     } catch (QueryException error) {
       // Raised when the user may not read the object or its fields
       System.debug(LoggingLevel.ERROR, 'Dog Breed lookup failed: ' + error.getMessage());
-      throw DogBreedErrors.build('You do not have permission to read Dog Breed records.');
+      throw DogBreedErrors.build(System.Label.DogBreeds_NoReadPermission);
     }
     return recordIdsByExternalId;
   }
@@ -79,7 +85,7 @@ public with sharing class DogBreedRepository {
       // The object does not make the name mandatory, so Salesforce would save a nameless record: reject it here
       if (String.isBlank(row.name)) {
         result.failureCount++;
-        result.errors.add(describeFailure(row.name, 'the name is required'));
+        result.errors.add(describeFailure(row.name, System.Label.DogBreeds_NameRequired));
         continue;
       }
       sentRows.add(row);
@@ -124,7 +130,7 @@ public with sharing class DogBreedRepository {
       records = [SELECT Id, Name FROM Dog_Breed__c WHERE Id IN :recordIds WITH USER_MODE];
     } catch (QueryException error) {
       System.debug(LoggingLevel.ERROR, 'Dog Breed lookup before delete failed: ' + error.getMessage());
-      throw DogBreedErrors.build('You do not have permission to delete Dog Breed records.');
+      throw DogBreedErrors.build(System.Label.DogBreeds_NoDeletePermission);
     }
 
     // allOrNone is false so one record that cannot be deleted does not stop the others;
@@ -146,14 +152,14 @@ public with sharing class DogBreedRepository {
   // Builds the record for one table row; text longer than its field is shortened instead of failing the row
   private static Dog_Breed__c toRecord(DogBreedController.BreedRow row) {
     return new Dog_Breed__c(
-      Name = row.name?.abbreviate(80),
+      Name = row.name?.abbreviate(NAME_LENGTH),
       External_Id__c = row.externalId,
-      Description__c = row.description?.abbreviate(5000),
+      Description__c = row.description?.abbreviate(DESCRIPTION_LENGTH),
       Average_Lifespan__c = row.averageLifespan,
       Male_Average_Weight__c = row.maleAverageWeight,
       Female_Average_Weight__c = row.femaleAverageWeight,
       Hypoallergenic__c = row.hypoallergenic == true,
-      Origin__c = row.originCountry?.abbreviate(80)
+      Origin__c = row.originCountry?.abbreviate(ORIGIN_LENGTH)
     );
   }
 
@@ -161,7 +167,7 @@ public with sharing class DogBreedRepository {
   private static String describeFailure(String breedName, Database.Error error) {
     // A duplicate external id means the breed already exists, which deserves a plain sentence
     String reason = error.getStatusCode() == StatusCode.DUPLICATE_VALUE
-      ? 'already exists in the org'
+      ? System.Label.DogBreeds_AlreadyExists
       : error.getMessage();
     return describeFailure(breedName, reason);
   }
@@ -169,7 +175,8 @@ public with sharing class DogBreedRepository {
   // Builds the message shown for one failed row: the breed name followed by the reason
   private static String describeFailure(String breedName, String reason) {
     // A breed without a name still needs something to point at
-    String label = String.isBlank(breedName) ? 'A breed without a name' : breedName;
-    return label + ': ' + reason;
+    String label = String.isBlank(breedName) ? System.Label.DogBreeds_NamelessBreed : breedName;
+    // "Name: reason" is a label too, so a translation can change the punctuation or the order
+    return String.format(System.Label.DogBreeds_RowFailure, new List<Object>{ label, reason });
   }
 }

@@ -2,11 +2,15 @@ import { formatLabel, LABELS } from "c/dogBreedLabels";
 const fs = require("fs");
 const path = require("path");
 
-// The names of every Custom Label in the file that is deployed
+// The names of the page's Custom Labels in the file that is deployed: the "DogBreeds" category. The messages Apex
+// sends are in the "DogBreedsApex" category and are not imported by the components.
 function labelNamesInMetadata() {
   // From this folder (lwc/dogBreedLabels/__tests__) up to force-app/main/default, then into labels
   const file = path.join(__dirname, "..", "..", "..", "labels", "CustomLabels.labels-meta.xml");
-  return [...fs.readFileSync(file, "utf8").matchAll(/<fullName>([^<]+)<\/fullName>/g)].map((match) => match[1]);
+  const labels = [...fs.readFileSync(file, "utf8").matchAll(/<labels>([\s\S]*?)<\/labels>/g)].map((match) => match[1]);
+  return labels
+    .filter((label) => label.includes("<categories>DogBreeds</categories>"))
+    .map((label) => label.match(/<fullName>([^<]+)<\/fullName>/)[1]);
 }
 
 describe("c-dog-breed-labels", () => {
