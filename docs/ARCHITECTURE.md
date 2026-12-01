@@ -309,10 +309,14 @@ hyphens ("origi-nally"), and that cannot be switched off from outside the datata
 ```mermaid
 flowchart LR
   base["lightning/datatable<br/>LightningDatatable"] -- "extended by" --> table["dogBreedTable"]
-  table -- "static customTypes<br/>breedDescription" --> tpl["breedDescription.html"]
+  table -- "static customTypes<br/>breedDescription" --> tpl["breedDescription.html<br/>the cell markup"]
+  css["breedDescription.css<br/>3 lines, ellipsis, no hyphens"] -- "same name:<br/>applied to the template" --> tpl
   tpl --> cell["Cell: at most 3 lines,<br/>ellipsis, no hyphens,<br/>full text on hover"]
   col["Description column<br/>type: breedDescription"] -. "drawn with" .-> tpl
 ```
+
+The cell's styles live in `breedDescription.css`. LWC applies a stylesheet to the template that has the same name, so
+the template itself holds only markup.
 
 ---
 

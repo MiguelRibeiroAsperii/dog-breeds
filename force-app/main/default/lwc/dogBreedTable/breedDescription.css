@@ -1,0 +1,11 @@
+/* The description cell: at most 3 lines, an ellipsis when the text is longer, and long words broken without
+   hyphens. The standard text type of the datatable hyphenates words when it wraps, which is why this type exists. */
+.description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  hyphens: none;
+}
