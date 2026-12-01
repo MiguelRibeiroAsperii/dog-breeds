@@ -144,7 +144,7 @@ flowchart LR
 - **Two searches, one rule.** The brief asks for a search of the current set of data, so by default the box filters the
   ten rows on screen in the browser, instantly and with no callout. Because a user often wants a breed that is not on
   the page, ticking **Search all breeds** runs the same search in Apex over the whole list (large pages, following the
-  API's own "next" page, never more than 50 callouts) and pages the matches. Both keep the breeds whose name holds every
+  API's own "next" page, never more than 50 callouts or 100 seconds) and pages the matches. Both keep the breeds whose name holds every
   typed word, whatever the capitals; the rule is written once in each layer (`matchesSearch` in the browser,
   `DogBreedPageLoader` in Apex).
 - **Matching a breed to a record uses the API id, not the name.** Names can repeat or change; `External_Id__c` is unique.
@@ -156,7 +156,7 @@ flowchart LR
 - **Apex classes sent back from the browser need getters and setters** on every field, as well as `@AuraEnabled`. Without
   them the rows arrive empty. The data classes in `DogBreedTypes` explain this.
 - **Every text is a Custom Label.** The page's texts (category `DogBreeds`) and the messages Apex sends (category
-  `DogBreedsApex`) are 70 labels, so the app can be translated in Setup without touching the code. Texts with values
+  `DogBreedsApex`) are 71 labels, so the app can be translated in Setup without touching the code. Texts with values
   have numbered placeholders ("{0} breeds created") and are whole sentences, so a translation can reorder them.
 - **Bulk actions report each row.** `Database.insert` and `Database.delete` run with partial success, so one bad row does not
   stop the others, and the result carries the counts and the reasons.

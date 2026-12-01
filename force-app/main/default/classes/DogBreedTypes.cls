@@ -76,7 +76,6 @@ public with sharing class DogBreedTypes {
     @AuraEnabled
     public List<BreedRow> breeds = new List<BreedRow>();
 
-    // The page number we are on
     @AuraEnabled
     public Integer currentPage;
 
@@ -84,7 +83,6 @@ public with sharing class DogBreedTypes {
     @AuraEnabled
     public Integer nextPage;
 
-    // The number of the last page
     @AuraEnabled
     public Integer lastPage;
 
@@ -97,15 +95,13 @@ public with sharing class DogBreedTypes {
    * @description What a create or delete action reports back to the component.
    */
   public class ActionResult {
-    // How many records were processed successfully
     @AuraEnabled
     public Integer successCount = 0;
 
-    // How many records failed
     @AuraEnabled
     public Integer failureCount = 0;
 
-    // The error messages of the failed records
+    // One "Name: reason" message per failed record
     @AuraEnabled
     public List<String> errors = new List<String>();
   }

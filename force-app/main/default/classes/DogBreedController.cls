@@ -14,10 +14,8 @@ public with sharing class DogBreedController {
    */
   @AuraEnabled
   public static DogBreedTypes.BreedPage getBreedPage(Integer pageNumber, String sortDirection, String searchTerm) {
-    // The loader gets the page in the right order and with the right breeds, whatever that takes
     DogBreedTypes.BreedPage page = DogBreedPageLoader.load(pageNumber, sortDirection, searchTerm);
 
-    // Fill the record id of the breeds that already exist in the org
     DogBreedRepository.markExistingBreeds(page);
     return page;
   }

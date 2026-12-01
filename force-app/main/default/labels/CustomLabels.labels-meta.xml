@@ -560,4 +560,12 @@
         <shortDescription>Apex: reason a breed is not saved twice</shortDescription>
         <value>already exists in the org</value>
     </labels>
+    <labels>
+        <fullName>DogBreeds_ApiTooSlow</fullName>
+        <categories>DogBreedsApex</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Apex: searching all breeds ran out of callout time</shortDescription>
+        <value>The Dog API is too slow to search all breeds right now. Please try again later.</value>
+    </labels>
 </CustomLabels>

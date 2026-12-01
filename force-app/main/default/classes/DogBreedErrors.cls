@@ -10,11 +10,9 @@ public with sharing class DogBreedErrors {
    * @return The exception, ready to be thrown
    */
   public static AuraHandledException build(String message) {
-    // The message passed here is the text the browser receives
     AuraHandledException error = new AuraHandledException(message);
 
-    // Without this, Apex's getMessage() returns a generic text instead of our message,
-    // therefore the component cannot show the cause to the user
+    // Without this, getMessage() in Apex returns a generic text instead of the message
     error.setMessage(message);
     return error;
   }

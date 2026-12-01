@@ -20,13 +20,11 @@ public with sharing class DogBreedRepository {
   public static Map<String, Id> findExisting(Set<String> externalIds) {
     Map<String, Id> recordIdsByExternalId = new Map<String, Id>();
 
-    // Nothing to look up, so there is no reason to query
     if (externalIds.isEmpty()) {
       return recordIdsByExternalId;
     }
 
     try {
-      // One query for all the ids; USER_MODE applies the running user's object, field and sharing permissions
       for (Dog_Breed__c breed : [
         SELECT Id, External_Id__c
         FROM Dog_Breed__c
@@ -49,16 +47,13 @@ public with sharing class DogBreedRepository {
    * @param page The page whose rows are checked.
    */
   public static void markExistingBreeds(DogBreedTypes.BreedPage page) {
-    // Collect the API ids of the breeds on this page
     Set<String> externalIds = new Set<String>();
     for (DogBreedTypes.BreedRow row : page.breeds) {
       externalIds.add(row.externalId);
     }
 
-    // One query finds which of them already exist in the org
     Map<String, Id> recordIds = findExisting(externalIds);
 
-    // A row gets its record id when it exists, and stays empty when it does not
     for (DogBreedTypes.BreedRow row : page.breeds) {
       row.recordId = recordIds.get(row.externalId);
     }
@@ -72,13 +67,11 @@ public with sharing class DogBreedRepository {
   public static DogBreedTypes.ActionResult createBreeds(List<DogBreedTypes.BreedRow> breeds) {
     DogBreedTypes.ActionResult result = new DogBreedTypes.ActionResult();
 
-    // Nothing to create
     if (breeds == null || breeds.isEmpty()) {
       return result;
     }
 
-    // Build one record per valid row; text longer than its field is shortened (with "...") instead of failing the row.
-    // sentRows holds the rows that are really inserted, in the same order as records, to match each result to its row
+    // sentRows keeps the inserted rows in the same order as records, to match each result to its row
     List<Dog_Breed__c> records = new List<Dog_Breed__c>();
     List<DogBreedTypes.BreedRow> sentRows = new List<DogBreedTypes.BreedRow>();
     for (DogBreedTypes.BreedRow row : breeds) {
@@ -92,11 +85,9 @@ public with sharing class DogBreedRepository {
       records.add(toRecord(row));
     }
 
-    // allOrNone is false so one bad row does not stop the others; USER_MODE applies the user's permissions
+    // allOrNone is false so one bad row does not stop the others
     List<Database.SaveResult> saveResults = Database.insert(records, false, AccessLevel.USER_MODE);
 
-    // The results come back in the same order as the records, so the index tells us which sent row each result
-    // belongs to
     for (Integer i = 0; i < saveResults.size(); i++) {
       if (saveResults[i].isSuccess()) {
         result.successCount++;
@@ -118,7 +109,6 @@ public with sharing class DogBreedRepository {
   public static DogBreedTypes.ActionResult deleteBreeds(List<Id> recordIds) {
     DogBreedTypes.ActionResult result = new DogBreedTypes.ActionResult();
 
-    // Nothing to delete
     if (recordIds == null || recordIds.isEmpty()) {
       return result;
     }
@@ -133,11 +123,10 @@ public with sharing class DogBreedRepository {
       throw DogBreedErrors.build(System.Label.DogBreeds_NoDeletePermission);
     }
 
-    // allOrNone is false so one record that cannot be deleted does not stop the others;
-    // USER_MODE applies the user's permissions
+    // allOrNone is false so one record that cannot be deleted does not stop the others
     List<Database.DeleteResult> deleteResults = Database.delete(records, false, AccessLevel.USER_MODE);
 
-    // The results come back in the same order as the records, so the index tells us which record each result belongs to
+    // The results come back in the same order as the records
     for (Integer i = 0; i < deleteResults.size(); i++) {
       if (deleteResults[i].isSuccess()) {
         result.successCount++;
@@ -149,7 +138,7 @@ public with sharing class DogBreedRepository {
     return result;
   }
 
-  // Builds the record for one table row; text longer than its field is shortened instead of failing the row
+  // Text longer than its field is shortened (with "...") instead of failing the row
   private static Dog_Breed__c toRecord(DogBreedTypes.BreedRow row) {
     return new Dog_Breed__c(
       Name = row.name?.abbreviate(NAME_LENGTH),
@@ -163,7 +152,6 @@ public with sharing class DogBreedRepository {
     );
   }
 
-  // Builds the message shown for one row the database refused: the breed name followed by the reason
   private static String describeFailure(String breedName, Database.Error error) {
     // A duplicate external id means the breed already exists, which deserves a plain sentence
     String reason = error.getStatusCode() == StatusCode.DUPLICATE_VALUE
@@ -172,9 +160,7 @@ public with sharing class DogBreedRepository {
     return describeFailure(breedName, reason);
   }
 
-  // Builds the message shown for one failed row: the breed name followed by the reason
   private static String describeFailure(String breedName, String reason) {
-    // A breed without a name still needs something to point at
     String label = String.isBlank(breedName) ? System.Label.DogBreeds_NamelessBreed : breedName;
     // "Name: reason" is a label too, so a translation can change the punctuation or the order
     return String.format(System.Label.DogBreeds_RowFailure, new List<Object>{ label, reason });

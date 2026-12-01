@@ -118,7 +118,7 @@ class, cannot use the Dog API connection and cannot read or change the records (
 | LWC                 | `dogBreedPagination`                     | The footer: Previous, Next, page field                                         |
 | LWC                 | `dogBreedUtils`                          | Shared functions (error text, toasts, search rule); no template                |
 | LWC                 | `dogBreedLabels`                         | Every text of the components, from Custom Labels; no template                  |
-| Custom labels       | `DogBreeds_*` (70)                       | 58 page texts (category DogBreeds), 12 Apex messages (DogBreedsApex)           |
+| Custom labels       | `DogBreeds_*` (71)                       | 58 page texts (category DogBreeds), 13 Apex messages (DogBreedsApex)           |
 | Apex                | `DogBreedController`                     | The only class the browser calls                                               |
 | Apex                | `DogBreedTypes`                          | The data classes: `BreedRow`, `BreedPage`, `ActionResult`; no logic            |
 | Apex                | `DogBreedPageLoader`                     | Builds the page asked for: A to Z, Z to A, or search results                   |
@@ -608,7 +608,9 @@ Cost of each kind of request, in callouts, for the current 283 breeds:
 | Search, any page, any direction | 3 or more | The whole list, in pages of 100, following `next`; at most 50 callouts       |
 
 The search reads 3 pages if the API honours the page size of 100. If the API sends smaller pages, the loop simply
-follows `next` for longer, up to the limit of 50 callouts, after which it stops with a readable message.
+follows `next` for longer, up to the limit of 50 callouts, after which it stops with a readable message. It also keeps
+within a time budget of 100 seconds, below the platform limit of 120 seconds of callout time per request: each call
+may wait only for the time left, and the loop stops with a readable message when less than one second remains.
 
 ### 6.3 Sorting from Z to A inside Apex
 
@@ -750,7 +752,7 @@ sequenceDiagram
   E->>C: getBreedPage(1, sortDirection, "gold retr")
   C->>L: load(1, sortDirection, "gold retr")
   L->>A: getAllBreeds()
-  loop until the API names no next page (at most 50 callouts)
+  loop until the API names no next page (at most 50 callouts and 100 s)
     A->>API: GET breeds?page[number]=n&page[size]=100
     API-->>A: up to 100 breeds and the paging block
   end
@@ -1085,6 +1087,7 @@ Each message below is a Custom Label; the table shows its English text.
 | `DogApiClient`                       | Status other than 200                    | The Dog API answered with status N. Please try again later.                          | No            |
 | `DogApiClient`                       | JSON that cannot be read                 | The Dog API sent a response we could not read.                                       | Yes           |
 | `DogApiClient.getAllBreeds`          | More than 50 callouts needed             | The Dog API list is too long to search. Please browse the pages instead.             | No            |
+| `DogApiClient.getAllBreeds`          | The 100 s time budget is used up         | The Dog API is too slow to search all breeds right now. Please try again later.      | No            |
 | `DogBreedPageLoader`                 | Unknown sort direction                   | The sort direction must be "asc" or "desc".                                          | No            |
 | `DogBreedPageLoader`                 | Z to A, but the API gave no total        | The Dog API did not say how many breeds it has, so the list cannot be sorted Z to A. | No            |
 | `DogBreedRepository.findExisting`    | The user may not read Dog Breeds         | You do not have permission to read Dog Breed records.                                | Yes           |
@@ -1137,8 +1140,8 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  subgraph apexTests["Apex tests (59)"]
-    t1["DogApiClientTest (16)"]
+  subgraph apexTests["Apex tests (60)"]
+    t1["DogApiClientTest (17)"]
     t2["DogBreedPageLoaderTest (17)"]
     t3["DogBreedRepositoryTest (18)"]
     t4["DogBreedControllerTest (7)"]
@@ -1234,7 +1237,7 @@ force-app/main/default
 │   ├── dogBreedPagination/                        the footer (with __tests__)
 │   ├── dogBreedUtils/                             shared helpers (with __tests__)
 │   └── dogBreedLabels/                            the texts, from Custom Labels (with __tests__)
-├── labels/CustomLabels.labels-meta.xml            the 70 texts: 58 of the page, 12 Apex messages
+├── labels/CustomLabels.labels-meta.xml            the 71 texts: 58 of the page, 13 Apex messages
 ├── objects/Dog_Breed__c/                          object, 7 custom fields, All list view
 ├── permissionsets/Dog_Breed_Manager.*             all access in one place
 ├── staticresources/DogApiFirstPage.*, DogApiLastPage.*   saved API answers for the tests

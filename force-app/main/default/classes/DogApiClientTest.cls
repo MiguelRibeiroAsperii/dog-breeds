@@ -281,6 +281,27 @@ private class DogApiClientTest {
   }
 
   /**
+   * @description Scenario: the time budget of the full-list read is used up, so the loop stops with a readable message
+   * before it starts a callout that could run past the platform limit.
+   */
+  @IsTest
+  static void getAllBreedsStopsWhenTheTimeBudgetIsUsedUp() {
+    DogBreedTestSupport.PagedDogApiMock mock = new DogBreedTestSupport.PagedDogApiMock(250);
+    Test.setMock(HttpCalloutMock.class, mock);
+    DogApiClient.fullListTimeBudgetMs = 0;
+    String message;
+
+    try {
+      DogApiClient.getAllBreeds();
+    } catch (AuraHandledException error) {
+      message = error.getMessage();
+    }
+
+    Assert.areEqual(System.Label.DogBreeds_ApiTooSlow, message, 'Running out of time gives a readable message');
+    Assert.isTrue(mock.requestedPages.isEmpty(), 'No callout is started without time left for it');
+  }
+
+  /**
    * @description Scenario: a failure of the API while the whole list is read reaches the user as the usual readable
    * message.
    */
