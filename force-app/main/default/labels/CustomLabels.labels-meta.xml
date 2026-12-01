@@ -1,0 +1,467 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomLabels xmlns="http://soap.sforce.com/2006/04/metadata">
+    <labels>
+        <fullName>DogBreeds_CardTitle</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Title of the Breed Explorer card</shortDescription>
+        <value>Dog Breeds</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_Loading</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Spinner text read by screen readers</shortDescription>
+        <value>Loading dog breeds</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_Error</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Hidden heading of the error banner, for screen readers</shortDescription>
+        <value>Error</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_TryAgain</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Button of the error banner that reloads the page</shortDescription>
+        <value>Try again</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ColumnBreedName</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Table column</shortDescription>
+        <value>Breed Name</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ColumnDescription</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Table column</shortDescription>
+        <value>Description</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ColumnAverageLifespan</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Table column</shortDescription>
+        <value>Average Lifespan (years)</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ColumnMaleWeight</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Table column</shortDescription>
+        <value>Male Average Weight (kg)</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ColumnFemaleWeight</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Table column</shortDescription>
+        <value>Female Average Weight (kg)</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ColumnHypoallergenic</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Table column</shortDescription>
+        <value>Hypoallergenic</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ColumnOrigin</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Table column</shortDescription>
+        <value>Origin</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ColumnInOrg</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Table column: whether the breed is saved as a record</shortDescription>
+        <value>In org</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ActionNavigate</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Row menu entry for a breed in the org</shortDescription>
+        <value>Navigate to record</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ActionDelete</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Row menu entry for a breed in the org</shortDescription>
+        <value>Delete record</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ActionCreate</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Row menu entry for a breed not in the org</shortDescription>
+        <value>Create record</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_OneBreed</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Count of exactly one breed</shortDescription>
+        <value>1 breed</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ManyBreeds</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Count of several breeds. {0}: the number</shortDescription>
+        <value>{0} breeds</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_SearchAllBreeds</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Checkbox next to the search box</shortDescription>
+        <value>Search all breeds</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_SearchPlaceholderPage</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Search box text while it filters the page</shortDescription>
+        <value>Filter this page by breed name</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_SearchPlaceholderAll</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Search box text while it searches all breeds</shortDescription>
+        <value>Search all breeds by name, then press Enter</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_CreateSelected</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Bulk create button. {0}: how many breeds</shortDescription>
+        <value>Create selected ({0})</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_DeleteSelected</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Bulk delete button. {0}: how many breeds</shortDescription>
+        <value>Delete selected ({0})</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_CreateSelectedHelp</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Tooltip of the bulk create button</shortDescription>
+        <value>Create the ticked breeds that are not in the org yet</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_DeleteSelectedHelp</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Tooltip of the bulk delete button</shortDescription>
+        <value>Delete the ticked breeds that are already in the org</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_TotalAvailable</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Line above the table. {0}: total breeds</shortDescription>
+        <value>{0} breeds available from the Dog API</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_SearchMatchesOne</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Search of all breeds, one match. {0}: count, {1}: text</shortDescription>
+        <value>{0} matches "{1}"</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_SearchMatchesMany</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Search of all breeds, several matches. {0}: count, {1}: text</shortDescription>
+        <value>{0} match "{1}"</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_PageFilterMatches</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Page filter. {0}: shown, {1}: rows of the page, {2}: text</shortDescription>
+        <value>{0} of {1} on this page match "{2}"</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_EmptyPageFilter</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Shown when the page filter hides every row</shortDescription>
+        <value>No breed on this page matches your search. Try another page, or tick Search all breeds.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_EmptySearch</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Shown when a search of all breeds finds nothing</shortDescription>
+        <value>No breed matches your search. Clear the search to see all breeds.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_EmptyList</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Shown when the Dog API returns no breeds</shortDescription>
+        <value>No breeds to show.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_LoadFailedTitle</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast title when a page cannot be loaded</shortDescription>
+        <value>Could not load the dog breeds</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_ActionFailedTitle</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast title when a create or delete call fails</shortDescription>
+        <value>The action could not be completed</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_CreatedTitle</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast title. {0}: count of breeds</shortDescription>
+        <value>{0} created</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_DeletedTitle</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast title. {0}: count of breeds</shortDescription>
+        <value>{0} deleted</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_CreatedPartialTitle</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast title. {0}: count created, {1}: number failed</shortDescription>
+        <value>{0} created, {1} failed</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_DeletedPartialTitle</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast title. {0}: count deleted, {1}: number failed</shortDescription>
+        <value>{0} deleted, {1} failed</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_CreateFailedTitle</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast title. {0}: count of breeds</shortDescription>
+        <value>Could not create {0}</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_DeleteFailedTitle</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast title. {0}: count of breeds</shortDescription>
+        <value>Could not delete {0}</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_CreatedOne</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast message. {0}: breed name</shortDescription>
+        <value>{0} was saved in the org.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_DeletedOne</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast message. {0}: breed name</shortDescription>
+        <value>{0} was removed from the org.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_CreatedMany</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast message after a bulk create</shortDescription>
+        <value>Every selected breed was saved in the org.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_DeletedMany</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast message after a bulk delete</shortDescription>
+        <value>Every selected breed was removed from the org.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_NothingChanged</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Toast message when nothing could be done</shortDescription>
+        <value>Nothing was changed. The table will reload.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_MoreErrors</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>End of a list of reasons. {0}: how many are not listed</shortDescription>
+        <value>And {0} more.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_DeleteConfirmMessage</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Delete dialog. {0}: breed name or count of breeds</shortDescription>
+        <value>Delete {0} from the org?</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_DeleteConfirmTitleOne</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Delete dialog title, one breed</shortDescription>
+        <value>Delete breed</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_DeleteConfirmTitleMany</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Delete dialog title, several breeds</shortDescription>
+        <value>Delete breeds</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_Previous</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Footer button</shortDescription>
+        <value>Previous</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_PreviousHelp</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Tooltip of the Previous button</shortDescription>
+        <value>Go to the previous page</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_Next</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Footer button</shortDescription>
+        <value>Next</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_NextHelp</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Tooltip of the Next button</shortDescription>
+        <value>Go to the next page</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_Page</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Footer text before the page number field</shortDescription>
+        <value>Page</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_GoToPage</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Label of the page number field, for screen readers</shortDescription>
+        <value>Go to page</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_GoToPageHelp</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Tooltip of the page number field</shortDescription>
+        <value>Type a page number and press Enter</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_OfLastPage</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Footer text after the page number field. {0}: last page</shortDescription>
+        <value>of {0}</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_InvalidPage</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Footer message for a wrong page number. {0}: last page</shortDescription>
+        <value>Enter a whole number from 1 to {0}.</value>
+    </labels>
+    <labels>
+        <fullName>DogBreeds_UnexpectedError</fullName>
+        <categories>DogBreeds</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Error text when nothing better is known</shortDescription>
+        <value>Unexpected error.</value>
+    </labels>
+</CustomLabels>

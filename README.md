@@ -32,7 +32,7 @@ or a scratch org; `config/project-scratch-def.json` is included).
 # 1. Sign in to the org and give it an alias
 sf org login web --alias dogs
 
-# 2. Deploy everything (object, layout, Apex, components, app, tabs, credentials, permission set)
+# 2. Deploy everything (object, layout, Apex, components, labels, app, tabs, credentials, permission set)
 sf project deploy start --source-dir force-app --target-org dogs
 
 # 3. Give your user access (object, Apex, the Dog API connection, the app and its tabs)
@@ -55,7 +55,8 @@ sf apex run test --test-level RunLocalTests --code-coverage --result-format huma
 All the Apex tests pass with 100% coverage on every class. The callouts are never real: `HttpCalloutMock` fakes the Dog
 API, and two saved API answers in `force-app/main/default/staticresources` serve as fixtures.
 
-The components have Jest tests (59 tests: the page, the footer and the helpers). Apex and the Dog API are mocked, so
+The components have Jest tests (69 tests: the page, the footer, the helpers and the labels; 100% of the component
+lines). Apex and the Dog API are mocked, so
 they need no org:
 
 ```bash
@@ -89,9 +90,11 @@ flowchart LR
     table["dogBreedTable<br/>the grid"]
     footer["dogBreedPagination<br/>the footer"]
     utils["dogBreedUtils<br/>toasts, error text, search rule"]
+    labels["dogBreedLabels<br/>the texts (Custom Labels)"]
     exp --> table
     exp --> footer
     exp -.-> utils
+    exp -.-> labels
   end
 
   subgraph apex["Salesforce server (Apex)"]
@@ -119,6 +122,8 @@ flowchart LR
 - `dogBreedPagination`: the footer. It knows nothing about the API; it shows the page it is given and reports the page
   the user asked for.
 - `dogBreedUtils`: helpers shared by the components: error text, toasts and the search rule.
+- `dogBreedLabels`: every text the components show, read from Custom Labels, and a helper that fills their
+  placeholders ("{0} breeds created").
 
 **Apex** (`force-app/main/default/classes`), each class with a test class
 
@@ -156,8 +161,8 @@ flowchart LR
 
 ## Known limits and next steps
 
-- The texts the user reads (labels, toasts, messages) are written in the code, in English. Moving them to Custom Labels
-  would let the app be translated without touching the code.
+- The error messages Apex sends to the page are still written in the Apex code, in English. The page's own texts are
+  already Custom Labels; moving the Apex messages to the same labels is the next step for translation.
 - Each page change inside a search of all breeds repeats the full read of the list. Caching the list (for example in
   Platform Cache) would remove those callouts; it was left out to keep the design simple.
 - Both searches match the breed name only. Searching the description or the origin would be a small change in

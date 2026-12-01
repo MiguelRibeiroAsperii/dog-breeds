@@ -117,6 +117,8 @@ class, cannot use the Dog API connection and cannot read or change the records (
 | LWC                 | `dogBreedTable`                          | `lightning-datatable` with one custom column type                              |
 | LWC                 | `dogBreedPagination`                     | The footer: Previous, Next, page field                                         |
 | LWC                 | `dogBreedUtils`                          | Shared functions (error text, toasts, search rule); no template                |
+| LWC                 | `dogBreedLabels`                         | Every text of the components, from Custom Labels; no template                  |
+| Custom labels       | `DogBreeds_*` (58, category DogBreeds)   | The texts of the page, translatable in Setup without code changes              |
 | Apex                | `DogBreedController`                     | The only class the browser calls; holds the data classes                       |
 | Apex                | `DogBreedPageLoader`                     | Builds the page asked for: A to Z, Z to A, or search results                   |
 | Apex                | `DogApiClient`                           | Callout to the Dog API and JSON parsing                                        |
@@ -182,6 +184,9 @@ flowchart LR
   exp -- "contains" --> table["c-dog-breed-table"]
   exp -- "contains, in the card footer" --> footer["c-dog-breed-pagination"]
   exp -. "imports getErrorMessage,<br/>showToast, matchesSearch" .-> utils["c/dogBreedUtils"]
+  exp -. "imports LABELS,<br/>formatLabel" .-> labels["c/dogBreedLabels"]
+  footer -. "imports" .-> labels
+  labels -. "reads" .-> cl[("Custom Labels<br/>DogBreeds_*")]
   table -. "custom column type<br/>breedDescription" .-> tpl["breedDescription.html<br/>(cell layout)"]
 ```
 
@@ -191,9 +196,17 @@ flowchart LR
 | `dogBreedTable`      | Nothing; it is a datatable with a type | No               | No                      |
 | `dogBreedPagination` | Only its own validation message        | No               | No                      |
 | `dogBreedUtils`      | Nothing; it exports three functions    | No               | No                      |
+| `dogBreedLabels`     | Nothing; it exports the texts          | No               | No                      |
 
 `dogBreedExplorer` is the only exposed component (`lightning__Tab`, `lightning__AppPage`, `lightning__HomePage`); the
-other three are internal (`isExposed` false).
+other four are internal (`isExposed` false).
+
+None of the components holds a text of its own. Every word the user reads (column names, buttons, toasts, the
+confirmation dialog, the footer) is a Custom Label named `DogBreeds_...`. `dogBreedLabels` imports each label once and
+shares them as `LABELS.tryAgain`, `LABELS.createdTitle` and so on; templates read them through a `labels` field
+(`label={labels.tryAgain}`). Texts with numbers have numbered placeholders, filled by `formatLabel`:
+`formatLabel("{0} created", "3 breeds")` gives "3 breeds created". The labels are whole sentences, never words glued
+together, so a translation in Setup can put the words in whatever order its language needs.
 
 ### 3.2 How the components talk: properties down, events up
 
@@ -1110,10 +1123,11 @@ flowchart LR
     sup --> fix
   end
 
-  subgraph jestTests["Jest tests (59)"]
-    j1["dogBreedExplorer (34)"]
+  subgraph jestTests["Jest tests (69)"]
+    j1["dogBreedExplorer (38)"]
     j2["dogBreedPagination (18)"]
     j3["dogBreedUtils (7)"]
+    j4["dogBreedLabels (6)"]
     mocks["Apex methods, LightningConfirm<br/>and navigation mocked"]
   end
 
@@ -1144,6 +1158,7 @@ with mocks.
 | `DogBreedController` | The layers work together, including "In org" in every mode and the error without permission                                         |
 | `dogBreedExplorer`   | Every flow of [section 6](#6-run-time-flows), including both ways of searching, the late answer and the rollback of sort and search |
 | `dogBreedPagination` | Disabled buttons, the page field, its validation, and that a render never wipes what the user is typing                             |
+| `dogBreedLabels`     | The placeholders are filled right, every label is there with its real text, and the texts cannot be changed                         |
 | `dogBreedUtils`      | Error text, toasts, and the search rule                                                                                             |
 
 ---
@@ -1160,6 +1175,7 @@ dog-breeds
 ├── config/project-scratch-def.json   definition of a scratch org, if one is used
 ├── package.json                  development tools and the npm scripts (tests, lint, format)
 ├── jest.config.js                Jest set up for Lightning Web Components
+├── jest-mocks/labels.js          gives the Jest tests the real texts of the Custom Labels
 ├── eslint.config.js              ESLint rules for the components and their tests
 ├── .prettierrc, .prettierignore  formatting rules, including Apex and XML
 ├── .husky/pre-commit             the checks that run before every commit (section 11)
@@ -1186,7 +1202,9 @@ force-app/main/default
 │   ├── dogBreedExplorer/                          the page and its page filter (with __tests__)
 │   ├── dogBreedTable/                             datatable + breedDescription cell layout
 │   ├── dogBreedPagination/                        the footer (with __tests__)
-│   └── dogBreedUtils/                             shared helpers (with __tests__)
+│   ├── dogBreedUtils/                             shared helpers (with __tests__)
+│   └── dogBreedLabels/                            the texts, from Custom Labels (with __tests__)
+├── labels/CustomLabels.labels-meta.xml            the 58 texts of the page
 ├── objects/Dog_Breed__c/                          object, 7 custom fields, All list view
 ├── permissionsets/Dog_Breed_Manager.*             all access in one place
 ├── staticresources/DogApiFirstPage.*, DogApiLastPage.*   saved API answers for the tests
@@ -1199,25 +1217,25 @@ force-app/main/default
 
 ### 11.1 The tools
 
-| Tool                                    | What it does here                                                                       | Configured in                       |
-| --------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------- |
-| Salesforce CLI (`sf`)                   | Deploys the source, assigns the permission set, runs the Apex tests                     | `sfdx-project.json`                 |
-| Jest with `@salesforce/sfdx-lwc-jest`   | Runs the component tests in Node, with Apex and the Lightning modules replaced by mocks | `jest.config.js`                    |
-| ESLint with the Salesforce LWC rules    | Checks the component code and its tests                                                 | `eslint.config.js`                  |
-| Prettier, with the Apex and XML plugins | Formats every kind of file in the project the same way, lines up to 120 characters      | `.prettierrc`, `.prettierignore`    |
-| Husky and lint-staged                   | Run the checks below on the files of each commit                                        | `.husky/pre-commit`, `package.json` |
-| Salesforce Code Analyzer                | PMD, ESLint, RetireJS and copy-paste detection over the whole source                    | run by hand (see the README)        |
+| Tool                                    | What it does here                                                                                                                   | Configured in                            |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Salesforce CLI (`sf`)                   | Deploys the source, assigns the permission set, runs the Apex tests                                                                 | `sfdx-project.json`                      |
+| Jest with `@salesforce/sfdx-lwc-jest`   | Runs the component tests in Node, with Apex and the Lightning modules replaced by mocks, and the Custom Labels read from their file | `jest.config.js`, `jest-mocks/labels.js` |
+| ESLint with the Salesforce LWC rules    | Checks the component code and its tests                                                                                             | `eslint.config.js`                       |
+| Prettier, with the Apex and XML plugins | Formats every kind of file in the project the same way, lines up to 120 characters                                                  | `.prettierrc`, `.prettierignore`         |
+| Husky and lint-staged                   | Run the checks below on the files of each commit                                                                                    | `.husky/pre-commit`, `package.json`      |
+| Salesforce Code Analyzer                | PMD, ESLint, RetireJS and copy-paste detection over the whole source                                                                | run by hand (see the README)             |
 
 The npm scripts:
 
-| Script                          | Runs                                                      |
-| ------------------------------- | --------------------------------------------------------- |
-| `npm test`, `npm run test:unit` | All the Jest tests                                        |
-| `npm run test:unit:watch`       | The Jest tests again on every saved change                |
-| `npm run test:unit:coverage`    | The Jest tests with a coverage report in `coverage/`      |
-| `npm run lint`                  | ESLint over the component code                            |
-| `npm run prettier`              | Prettier, rewriting every file that is not formatted      |
-| `npm run prettier:verify`       | Prettier, only reporting the files that are not formatted |
+| Script                          | Runs                                                                                                                                                           |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`, `npm run test:unit` | All the Jest tests                                                                                                                                             |
+| `npm run test:unit:watch`       | The Jest tests again on every saved change                                                                                                                     |
+| `npm run test:unit:coverage`    | The Jest tests with a coverage report in `coverage/`. It skips Jest's cache: files cached by a run without coverage would otherwise be missing from the report |
+| `npm run lint`                  | ESLint over the component code                                                                                                                                 |
+| `npm run prettier`              | Prettier, rewriting every file that is not formatted                                                                                                           |
+| `npm run prettier:verify`       | Prettier, only reporting the files that are not formatted                                                                                                      |
 
 ### 11.2 What runs on every commit
 

@@ -513,6 +513,43 @@ describe("c-dog-breed-explorer", () => {
       expect(offered({ inOrg: true })).toEqual(["navigate", "delete"]);
       expect(offered({ inOrg: false })).toEqual(["create"]);
     });
+
+    it("ignores a second action while the first one is still running", async () => {
+      // The first create does not answer until the test lets it
+      let finishFirstCreate;
+      createBreeds.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishFirstCreate = resolve;
+          })
+      );
+      const element = await createExplorer();
+      const beagle = getTable(element).data[1];
+
+      pickRowAction(element, "create", beagle);
+      await flushPromises();
+      pickRowAction(element, "create", beagle);
+      await flushPromises();
+
+      expect(createBreeds).toHaveBeenCalledTimes(1);
+
+      finishFirstCreate({ successCount: 1, failureCount: 0, errors: [] });
+      await flushPromises();
+      expect(createBreeds).toHaveBeenCalledTimes(1);
+      expect(element.shadowRoot.querySelector("lightning-spinner")).toBeNull();
+    });
+
+    it("ignores a menu entry it does not know", async () => {
+      const element = await createExplorer();
+      getBreedPage.mockClear();
+
+      pickRowAction(element, "archive", getTable(element).data[0]);
+      await flushPromises();
+
+      expect(createBreeds).not.toHaveBeenCalled();
+      expect(deleteBreeds).not.toHaveBeenCalled();
+      expect(getBreedPage).not.toHaveBeenCalled();
+    });
   });
 
   describe("selected rows (bonus 1)", () => {
@@ -545,6 +582,50 @@ describe("c-dog-breed-explorer", () => {
       await flushPromises();
 
       expect(createBreeds.mock.calls[0][0].breeds.map((row) => row.name)).toEqual(["Beagle"]);
+    });
+
+    it("deletes only the ticked breeds that are in the org, after one confirmation with the count", async () => {
+      getBreedPage.mockResolvedValue(page([breed("Akita", "001"), breed("Boxer", "002"), breed("Collie")]));
+      deleteBreeds.mockResolvedValue({ successCount: 2, failureCount: 0, errors: [] });
+      const element = await createExplorer();
+      const toasts = listenForToasts(element);
+      tick(element, "Akita", "Boxer", "Collie");
+      await flushPromises();
+      expect(getButton(element, "Delete selected").label).toBe("Delete selected (2)");
+      getBreedPage.mockClear();
+
+      getButton(element, "Delete selected").click();
+      await flushPromises();
+
+      expect(LightningConfirm.open).toHaveBeenCalledTimes(1);
+      expect(LightningConfirm.open.mock.calls[0][0]).toMatchObject({
+        message: "Delete 2 breeds from the org?",
+        label: "Delete breeds"
+      });
+      // Collie is not in the org, so it has no record to delete
+      expect(deleteBreeds).toHaveBeenCalledWith({ recordIds: ["001", "002"] });
+      expect(toasts[0]).toMatchObject({
+        variant: "success",
+        title: "2 breeds deleted",
+        message: "Every selected breed was removed from the org."
+      });
+      expect(getBreedPage).toHaveBeenCalledTimes(1);
+    });
+
+    it("deletes nothing, and does not reload, when the bulk delete is cancelled", async () => {
+      LightningConfirm.open = jest.fn().mockResolvedValue(false);
+      const element = await createExplorer();
+      tick(element, "Akita");
+      await flushPromises();
+      getBreedPage.mockClear();
+
+      getButton(element, "Delete selected").click();
+      await flushPromises();
+
+      expect(deleteBreeds).not.toHaveBeenCalled();
+      expect(getBreedPage).not.toHaveBeenCalled();
+      // The selection is kept, so the user can try again
+      expect(getButton(element, "Delete selected").label).toBe("Delete selected (1)");
     });
 
     it("reports a partial success as a warning with the counts", async () => {

@@ -1,4 +1,6 @@
 import { api, LightningElement } from "lwc";
+// The texts of the footer, from Custom Labels, and the helper that fills their placeholders
+import { formatLabel, LABELS } from "c/dogBreedLabels";
 
 // The footer of the breed table: Previous and Next buttons, and a field to jump to a page.
 // It knows nothing about the Dog API: it only shows the page it is told about and reports the page the user asked for.
@@ -9,6 +11,9 @@ export default class DogBreedPagination extends LightningElement {
   @api lastPage = 1;
   // True while the parent is loading a page; the buttons and the field stay disabled so requests cannot pile up
   @api isLoading = false;
+
+  // The texts the template shows (labels.previous and so on)
+  labels = LABELS;
 
   // The complaint shown under the row when the typed page is not valid; empty when there is nothing to report
   errorMessage = "";
@@ -28,6 +33,11 @@ export default class DogBreedPagination extends LightningElement {
       input.value = this.currentPage;
       this.syncedPage = this.currentPage;
     }
+  }
+
+  // "of 29": the text after the page number field
+  get ofLastPageText() {
+    return formatLabel(LABELS.ofLastPage, this.lastPage);
   }
 
   // Previous makes no sense on the first page
@@ -62,7 +72,7 @@ export default class DogBreedPagination extends LightningElement {
     const page = Number(event.target.value);
     // An empty field gives 0, so it fails this check together with 0, negative numbers, decimals and pages past the end
     if (!Number.isInteger(page) || page < 1 || page > this.lastPage) {
-      this.errorMessage = `Enter a whole number from 1 to ${this.lastPage}.`;
+      this.errorMessage = formatLabel(LABELS.invalidPage, this.lastPage);
       return;
     }
 

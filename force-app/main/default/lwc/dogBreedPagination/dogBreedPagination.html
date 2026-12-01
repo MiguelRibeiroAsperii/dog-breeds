@@ -3,9 +3,9 @@
   <div class="slds-grid slds-grid_align-center slds-grid_vertical-align-center">
     <!-- Disabled on the first page, and while a request is running -->
     <lightning-button
-      label="Previous"
+      label={labels.previous}
       icon-name="utility:chevronleft"
-      title="Go to the previous page"
+      title={labels.previousHelp}
       disabled={isPreviousDisabled}
       onclick={handlePrevious}
     ></lightning-button>
@@ -13,27 +13,27 @@
     <!-- The position, and a field to jump straight to another page. The page is requested only when the user presses
          Enter, and the value is checked in the component, so the complaint can be shown below the row instead of
          squeezed under this narrow field; leaving the field without Enter puts the current page number back -->
-    <span class="slds-var-m-left_medium slds-var-m-right_x-small">Page</span>
+    <span class="slds-var-m-left_medium slds-var-m-right_x-small">{labels.page}</span>
     <lightning-input
       class="page-input"
       lwc:ref="pageInput"
       type="number"
-      label="Go to page"
+      label={labels.goToPage}
       variant="label-hidden"
-      title="Type a page number and press Enter"
+      title={labels.goToPageHelp}
       value={currentPage}
       disabled={isLoading}
       onkeyup={handlePageKeyUp}
       onblur={handlePageBlur}
     ></lightning-input>
-    <span class="slds-var-m-left_x-small slds-var-m-right_medium">of {lastPage}</span>
+    <span class="slds-var-m-left_x-small slds-var-m-right_medium">{ofLastPageText}</span>
 
     <!-- Disabled on the last page, and while a request is running; the icon sits after the label -->
     <lightning-button
-      label="Next"
+      label={labels.next}
       icon-name="utility:chevronright"
       icon-position="right"
-      title="Go to the next page"
+      title={labels.nextHelp}
       disabled={isNextDisabled}
       onclick={handleNext}
     ></lightning-button>

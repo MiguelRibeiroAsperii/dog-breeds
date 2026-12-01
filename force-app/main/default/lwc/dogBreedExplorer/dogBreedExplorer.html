@@ -4,11 +4,11 @@
   <div class="slds-var-p-around_small">
     <!-- A card gives the list a title, an icon and the spacing used by the rest of Lightning Experience. A component tab
          draws no title of its own, so the card's title is the heading of the page -->
-    <lightning-card title="Dog Breeds" icon-name="standard:product">
+    <lightning-card title={labels.cardTitle} icon-name="standard:product">
       <!-- position: relative makes the spinner cover only this block instead of the whole screen -->
       <div class="slds-is-relative slds-var-p-horizontal_medium">
         <!-- Shown only while a request is running; lwc:if removes it from the page otherwise -->
-        <lightning-spinner lwc:if={isLoading} alternative-text="Loading dog breeds" size="medium"></lightning-spinner>
+        <lightning-spinner lwc:if={isLoading} alternative-text={labels.loading} size="medium"></lightning-spinner>
 
         <!-- Shown only when loading failed; role="alert" makes screen readers announce it -->
         <div
@@ -16,12 +16,12 @@
           class="slds-notify slds-notify_alert slds-alert_error slds-var-m-bottom_small"
           role="alert"
         >
-          <span class="slds-assistive-text">Error</span>
+          <span class="slds-assistive-text">{labels.error}</span>
           <h2>{errorMessage}</h2>
           <!-- Without rows there is no footer, so this is the way out of a failed load -->
           <lightning-button
             class="slds-var-m-left_small"
-            label="Try again"
+            label={labels.tryAgain}
             variant="neutral"
             onclick={handleRetry}
           ></lightning-button>
@@ -48,7 +48,7 @@
             <lightning-input
               class="search-scope"
               type="checkbox"
-              label="Search all breeds"
+              label={labels.searchAllBreeds}
               checked={searchAllBreeds}
               disabled={isLoading}
               onchange={handleSearchScopeChange}
@@ -67,7 +67,7 @@
             <lightning-button
               class="slds-var-m-right_x-small"
               label={createLabel}
-              title="Create the ticked breeds that are not in the org yet"
+              title={labels.createSelectedHelp}
               icon-name="utility:add"
               variant="brand-outline"
               disabled={isCreateDisabled}
@@ -75,7 +75,7 @@
             ></lightning-button>
             <lightning-button
               label={deleteLabel}
-              title="Delete the ticked breeds that are already in the org"
+              title={labels.deleteSelectedHelp}
               icon-name="utility:delete"
               variant="destructive-text"
               disabled={isDeleteDisabled}

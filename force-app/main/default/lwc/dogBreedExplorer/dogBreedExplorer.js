@@ -5,6 +5,8 @@ import { NavigationMixin } from "lightning/navigation";
 import LightningConfirm from "lightning/confirm";
 // Helpers shared with the other Dog Breeds components: readable error text, toasts and the search rule
 import { getErrorMessage, matchesSearch, showToast } from "c/dogBreedUtils";
+// Every text the page shows, from Custom Labels, and the helper that fills their placeholders
+import { formatLabel, LABELS } from "c/dogBreedLabels";
 // The Apex method that returns one page of breeds with the org status of each; called with await, not @wire,
 // because the method is not cacheable
 import getBreedPage from "@salesforce/apex/DogBreedController.getBreedPage";
@@ -24,11 +26,11 @@ const CENTERED = { alignment: "center" };
 function getRowActions(row, doneCallback) {
   if (row.inOrg) {
     doneCallback([
-      { label: "Navigate to record", name: "navigate" },
-      { label: "Delete record", name: "delete" }
+      { label: LABELS.actionNavigate, name: "navigate" },
+      { label: LABELS.actionDelete, name: "delete" }
     ]);
   } else {
-    doneCallback([{ label: "Create record", name: "create" }]);
+    doneCallback([{ label: LABELS.actionCreate, name: "create" }]);
   }
 }
 
@@ -37,14 +39,14 @@ function getRowActions(row, doneCallback) {
 const COLUMNS = [
   // The name is the main identifier: fixed width, wraps if a name is long. It is the only sortable column: the
   // assignment asks for sorting by Breed Name, which makes the header clickable.
-  { label: "Breed Name", fieldName: "name", type: "text", initialWidth: 160, wrapText: true, sortable: true },
+  { label: LABELS.columnBreedName, fieldName: "name", type: "text", initialWidth: 160, wrapText: true, sortable: true },
   // No width: the description takes whatever space the other columns leave. It uses the custom type of dogBreedTable,
   // which wraps the text to 3 lines without splitting words with hyphens
-  { label: "Description", fieldName: "description", type: "breedDescription", wrapText: true },
+  { label: LABELS.columnDescription, fieldName: "description", type: "breedDescription", wrapText: true },
   // Whole years; the number type formats the value, and the column is centered. The label uses the words of the
   // assignment, with the unit added, and the width is what the full header needs
   {
-    label: "Average Lifespan (years)",
+    label: LABELS.columnAverageLifespan,
     fieldName: "averageLifespan",
     type: "number",
     initialWidth: 190,
@@ -53,7 +55,7 @@ const COLUMNS = [
   },
   // Weights always show one decimal, as they are stored; the label again follows the assignment
   {
-    label: "Male Average Weight (kg)",
+    label: LABELS.columnMaleWeight,
     fieldName: "maleAverageWeight",
     type: "number",
     initialWidth: 190,
@@ -62,7 +64,7 @@ const COLUMNS = [
   },
   // Same as above; the longer label needs a little more room
   {
-    label: "Female Average Weight (kg)",
+    label: LABELS.columnFemaleWeight,
     fieldName: "femaleAverageWeight",
     type: "number",
     initialWidth: 200,
@@ -71,36 +73,49 @@ const COLUMNS = [
   },
   // The boolean type draws a check mark for true and nothing for false; centered under its header
   {
-    label: "Hypoallergenic",
+    label: LABELS.columnHypoallergenic,
     fieldName: "hypoallergenic",
     type: "boolean",
     initialWidth: 130,
     cellAttributes: CENTERED
   },
   // Wide enough for the longest country names, such as "United Kingdom", which were cut off at 110 px
-  { label: "Origin", fieldName: "originCountry", type: "text", initialWidth: 135 },
+  { label: LABELS.columnOrigin, fieldName: "originCountry", type: "text", initialWidth: 135 },
   // Whether the breed already exists as a record in the org (calculated in loadPage); centered like the other tick box
-  { label: "In org", fieldName: "inOrg", type: "boolean", initialWidth: 80, cellAttributes: CENTERED },
+  { label: LABELS.columnInOrg, fieldName: "inOrg", type: "boolean", initialWidth: 80, cellAttributes: CENTERED },
   // The row menu (the small arrow at the end of each row); its entries depend on the row, see getRowActions
   { type: "action", fixedWidth: 60, typeAttributes: { rowActions: getRowActions, menuAlignment: "auto" } }
 ].map((column) => ({ ...column, hideDefaultActions: true }));
 
-// The words each action uses in its messages
+// The texts each action uses in its toasts. Whole sentences, not words to glue together, so a translation can put
+// the words in whatever order its language needs.
 const ACTION_TEXT = {
-  create: { infinitive: "create", past: "created", done: "saved in the org" },
-  delete: { infinitive: "delete", past: "deleted", done: "removed from the org" }
+  create: {
+    failedTitle: LABELS.createFailedTitle,
+    partialTitle: LABELS.createdPartialTitle,
+    successTitle: LABELS.createdTitle,
+    doneOne: LABELS.createdOne,
+    doneMany: LABELS.createdMany
+  },
+  delete: {
+    failedTitle: LABELS.deleteFailedTitle,
+    partialTitle: LABELS.deletedPartialTitle,
+    successTitle: LABELS.deletedTitle,
+    doneOne: LABELS.deletedOne,
+    doneMany: LABELS.deletedMany
+  }
 };
 
 // "1 breed" or "3 breeds": the count together with the correct form of the word
 function countBreeds(count) {
-  return count === 1 ? "1 breed" : `${count} breeds`;
+  return count === 1 ? LABELS.oneBreed : formatLabel(LABELS.manyBreeds, count);
 }
 
 // Joins the reasons of the failed rows into one sentence. A toast is small, so only the first three are listed.
 function summarizeErrors(errors) {
   const shown = errors.slice(0, 3).join(" ");
   const hidden = errors.length - 3;
-  return hidden > 0 ? `${shown} And ${hidden} more.` : shown;
+  return hidden > 0 ? `${shown} ${formatLabel(LABELS.moreErrors, hidden)}` : shown;
 }
 
 // Copies from a table row only the fields Apex expects. The row also carries fields the table made up, such as inOrg,
@@ -120,6 +135,8 @@ function toBreedPayload(row) {
 
 // NavigationMixin adds the navigation method used by the "Navigate to record" action
 export default class DogBreedExplorer extends NavigationMixin(LightningElement) {
+  // The texts the template shows (labels.tryAgain and so on)
+  labels = LABELS;
   // The columns the table shows
   columns = COLUMNS;
   // The current page of breeds, as Apex sent it
@@ -207,7 +224,7 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
       // table is empty; the toast makes sure the failure is noticed even if the user is looking elsewhere.
       if (thisRequest === this.requestCounter) {
         this.errorMessage = getErrorMessage(error);
-        showToast(this, "error", "Could not load the dog breeds", this.errorMessage);
+        showToast(this, "error", LABELS.loadFailedTitle, this.errorMessage);
       }
       // A failure of an out-of-date request does not count: the newer request decides what happens next
       return thisRequest !== this.requestCounter;
@@ -254,7 +271,7 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
 
   // What the search box offers, which depends on where it looks; it is also the label read by screen readers
   get searchPlaceholder() {
-    return this.searchAllBreeds ? "Search all breeds by name, then press Enter" : "Filter this page by breed name";
+    return this.searchAllBreeds ? LABELS.searchPlaceholderAll : LABELS.searchPlaceholderPage;
   }
 
   // The line above the table. Without a search it tells how many breeds the Dog API has (nothing until the first
@@ -262,23 +279,26 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
   // how many breeds of the page match.
   get totalText() {
     if (this.isSearching) {
-      const verb = this.totalRecords === 1 ? "matches" : "match";
-      return `${countBreeds(this.totalRecords)} ${verb} "${this.searchTerm}"`;
+      const label = this.totalRecords === 1 ? LABELS.searchMatchesOne : LABELS.searchMatchesMany;
+      return formatLabel(label, countBreeds(this.totalRecords), this.searchTerm);
     }
     if (this.isFilteringPage) {
-      return `${this.visibleRows.length} of ${countBreeds(this.rows.length)} on this page match "${this.searchText.trim()}"`;
+      return formatLabel(
+        LABELS.pageFilterMatches,
+        this.visibleRows.length,
+        countBreeds(this.rows.length),
+        this.searchText.trim()
+      );
     }
-    return this.totalRecords ? `${this.totalRecords} breeds available from the Dog API` : "";
+    return this.totalRecords ? formatLabel(LABELS.totalAvailable, this.totalRecords) : "";
   }
 
   // What the table area says when there is no breed to show
   get emptyText() {
     if (this.isFilteringPage) {
-      return "No breed on this page matches your search. Try another page, or tick Search all breeds.";
+      return LABELS.emptyPageFilter;
     }
-    return this.isSearching
-      ? "No breed matches your search. Clear the search to see all breeds."
-      : "No breeds to show.";
+    return this.isSearching ? LABELS.emptySearch : LABELS.emptyList;
   }
 
   // True when the search box has to be on the page: once there are breeds, and also while a search that found nothing
@@ -304,11 +324,11 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
 
   // The button labels carry the count, so the user sees how many breeds a click will create or delete
   get createLabel() {
-    return `Create selected (${this.rowsToCreate.length})`;
+    return formatLabel(LABELS.createSelected, this.rowsToCreate.length);
   }
 
   get deleteLabel() {
-    return `Delete selected (${this.rowsToDelete.length})`;
+    return formatLabel(LABELS.deleteSelected, this.rowsToDelete.length);
   }
 
   // A button is off while there is nothing for it to do, and while a request is running
@@ -447,7 +467,7 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
       }
     } catch (error) {
       // The call itself failed, for example a lost connection or a missing permission on the Apex class
-      showToast(this, "error", "The action could not be completed", getErrorMessage(error));
+      showToast(this, "error", LABELS.actionFailedTitle, getErrorMessage(error));
     }
     // loadPage keeps the spinner on until the reload ends, then switches it off
     await this.loadPage(this.currentPage);
@@ -463,10 +483,9 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
   async deleteRows(rows) {
     // Deleting cannot be taken back from this page, so the user must agree first; the message says how many go
     const confirmed = await LightningConfirm.open({
-      message:
-        rows.length === 1 ? `Delete ${rows[0].name} from the org?` : `Delete ${countBreeds(rows.length)} from the org?`,
+      message: formatLabel(LABELS.deleteConfirmMessage, rows.length === 1 ? rows[0].name : countBreeds(rows.length)),
       variant: "header",
-      label: rows.length === 1 ? "Delete breed" : "Delete breeds",
+      label: rows.length === 1 ? LABELS.deleteConfirmTitleOne : LABELS.deleteConfirmTitleMany,
       theme: "warning"
     });
     if (!confirmed) {
@@ -496,20 +515,19 @@ export default class DogBreedExplorer extends NavigationMixin(LightningElement) 
     const { successCount, failureCount, errors } = result;
 
     if (successCount === 0) {
-      const reason = errors.length > 0 ? summarizeErrors(errors) : "Nothing was changed. The table will reload.";
-      showToast(this, "error", `Could not ${text.infinitive} ${countBreeds(rows.length)}`, reason);
+      const reason = errors.length > 0 ? summarizeErrors(errors) : LABELS.nothingChanged;
+      showToast(this, "error", formatLabel(text.failedTitle, countBreeds(rows.length)), reason);
     } else if (failureCount > 0) {
       showToast(
         this,
         "warning",
-        `${countBreeds(successCount)} ${text.past}, ${failureCount} failed`,
+        formatLabel(text.partialTitle, countBreeds(successCount), failureCount),
         summarizeErrors(errors)
       );
     } else {
       // A single breed is named; for several the count in the title is enough
-      const message =
-        rows.length === 1 ? `${rows[0].name} was ${text.done}.` : `Every selected breed was ${text.done}.`;
-      showToast(this, "success", `${countBreeds(successCount)} ${text.past}`, message);
+      const message = rows.length === 1 ? formatLabel(text.doneOne, rows[0].name) : text.doneMany;
+      showToast(this, "success", formatLabel(text.successTitle, countBreeds(successCount)), message);
     }
   }
 }
