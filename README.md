@@ -150,7 +150,8 @@ flowchart LR
 - **Matching a breed to a record uses the API id, not the name.** Names can repeat or change; `External_Id__c` is unique.
   This is also what keeps the "In org" column right after a create or a delete.
 - **Security is enforced in Apex.** Classes run `with sharing`, queries and DML use user mode, and the permission set is
-  the single place that grants access. A user without it gets a readable message, not a crash.
+  the single place that grants access. A user without it gets a readable message, not a crash. It includes Modify All
+  on Dog Breed records, because read/write sharing alone would let a manager delete only the breeds they created.
 - **Out-of-date answers are ignored.** Every request takes a number; an answer is used only if no newer request started,
   so two quick clicks can never show the older page.
 - **Apex classes sent back from the browser need getters and setters** on every field, as well as `@AuraEnabled`. Without

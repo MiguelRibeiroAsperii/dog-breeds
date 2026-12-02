@@ -133,7 +133,7 @@ public class DogBreedTestSupport {
    * counts this data as uncommitted work, so tests that call out wrap the call in startTest and stopTest.
    */
   public static void createStandardData() {
-    User manager = createUser(true);
+    User manager = createUser('dogmgr', true);
 
     // Users and Dog Breed records cannot be created in the same context, so the breed is created as the manager
     System.runAs(manager) {
@@ -155,7 +155,16 @@ public class DogBreedTestSupport {
    * @return The inserted user
    */
   public static User createOutsider() {
-    return createUser(false);
+    return createUser('dogout', false);
+  }
+
+  /**
+   * @description Creates a second user with the Dog Breed permission set, who owns none of the records of the
+   * standard data and is not above their owner (test users have no role)
+   * @return The inserted user
+   */
+  public static User createOtherManager() {
+    return createUser('dogmgr2', true);
   }
 
   /**
@@ -164,7 +173,7 @@ public class DogBreedTestSupport {
    * @return The inserted user
    */
   public static User createReadOnlyUser() {
-    User viewer = createUser(false);
+    User viewer = createUser('dogview', false);
     PermissionSet readOnly = new PermissionSet(Name = 'Dog_Breed_Read_Only_Test', Label = 'Dog Breed read only test');
     insert readOnly;
     insert new ObjectPermissions(ParentId = readOnly.Id, SobjectType = 'Dog_Breed__c', PermissionsRead = true);
@@ -181,14 +190,15 @@ public class DogBreedTestSupport {
     return [SELECT Body FROM StaticResource WHERE Name = :resourceName LIMIT 1].Body.toString();
   }
 
-  // Creates a standard user for runAs tests, with or without the Dog Breed permission set
-  private static User createUser(Boolean withPermissionSet) {
+  // Creates a standard user for runAs tests, with or without the Dog Breed permission set. The alias tells the users
+  // apart, so manager() always finds the user of the standard data
+  private static User createUser(String alias, Boolean withPermissionSet) {
     Profile standardProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
     // Usernames are unique across all orgs: the time and a counter make a clash with any other user very unlikely
     usersCreated++;
     String unique = String.valueOf(DateTime.now().getTime()) + '.' + usersCreated;
     User testUser = new User(
-      Alias = withPermissionSet ? 'dogmgr' : 'dogout',
+      Alias = alias,
       Email = 'dogbreed.' + unique + '@example.com',
       EmailEncodingKey = 'UTF-8',
       LastName = withPermissionSet ? 'Manager' : 'Outsider',

@@ -95,7 +95,7 @@ flowchart TB
   ps -. "tab visible" .-> t1
   ps -. "tab visible" .-> t2
   ps -. "class access" .-> ctrl
-  ps -. "read, create, edit, delete<br/>and the custom fields" .-> obj
+  ps -. "read, create, edit, delete<br/>(all records) and the custom fields" .-> obj
   ps -. "principal access" .-> ec
 ```
 
@@ -146,7 +146,9 @@ class, cannot use the Dog API connection and cannot read or change the records (
 
 `External_Id__c` is the key that links a table row to its record. It is unique and case-sensitive, so the same breed
 can never be saved twice, and a name change in the API does not break the link. The sharing model of the object is
-public read/write inside the org.
+public read/write inside the org: everyone can read and edit any breed. Read/write sharing does not let a user delete a
+record someone else owns, so the permission set also grants View All and Modify All on the object. Breeds are shared
+reference data, and any manager may remove any of them.
 
 The permission set lists six fields. `Name` is a standard field and `External_Id__c` is required, and Salesforce does
 not take field permissions for either: users who can create a record can always fill them.
@@ -1140,10 +1142,10 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  subgraph apexTests["Apex tests (60)"]
+  subgraph apexTests["Apex tests (61)"]
     t1["DogApiClientTest (17)"]
     t2["DogBreedPageLoaderTest (17)"]
-    t3["DogBreedRepositoryTest (18)"]
+    t3["DogBreedRepositoryTest (19)"]
     t4["DogBreedControllerTest (7)"]
     t5["DogBreedErrorsTest (1)"]
     sup["DogBreedTestSupport<br/>DogApiMock, PagedDogApiMock,<br/>test users, fixtures"]
@@ -1171,12 +1173,12 @@ flowchart LR
 | `DogApiMock`      | The Dog API answering with a given status and body, or failing like a network error; it keeps the last request                                                                                                                           |
 | `PagedDogApiMock` | A Dog API with N generated breeds that pages like the real one, honours the page size and records every page asked for, so tests can count callouts                                                                                      |
 | Static resources  | `DogApiFirstPage`: the first page cut down to one real breed (Affenpinscher) and two made-up ones that test rounding and missing values. `DogApiLastPage`: page 29 with one breed and, as the real API sends it, no `next` and no `last` |
-| Test users        | A manager (with the permission set), an outsider (without it) and a read-only user (permission set built in the test)                                                                                                                    |
+| Test users        | Two managers (with the permission set), an outsider (without it) and a read-only user (permission set built in the test)                                                                                                                 |
 
 No test reaches the real Dog API or a real org: Apex tests use `HttpCalloutMock`, and Jest replaces the Apex methods
 with mocks.
 
-Every one of the 208 Apex assertions carries a failure message ("Page 2 starts with breed 15", "Nothing is created
+Every one of the 213 Apex assertions carries a failure message ("Page 2 starts with breed 15", "Nothing is created
 without permission"), so a failing test says what it expected without anyone having to read the code. Messages are
 compared with the Custom Labels, not with English text, so the tests also pass in a translated org.
 

@@ -397,6 +397,32 @@ private class DogBreedRepositoryTest {
   }
 
   /**
+   * @description Scenario: a manager deletes a breed that another manager created. Public read/write sharing lets
+   * everyone edit any breed but delete only their own, so this works only because the permission set grants Modify
+   * All on Dog Breed records.
+   */
+  @IsTest
+  static void deleteBreedsDeletesABreedAnotherManagerCreated() {
+    // Created by the manager of the standard data, who owns it
+    Dog_Breed__c existing = [
+      SELECT Id
+      FROM Dog_Breed__c
+      WHERE External_Id__c = :DogBreedTestSupport.AFFENPINSCHER_ID
+      LIMIT 1
+    ];
+    User otherManager = DogBreedTestSupport.createOtherManager();
+    DogBreedTypes.ActionResult result;
+
+    System.runAs(otherManager) {
+      result = DogBreedRepository.deleteBreeds(new List<Id>{ existing.Id });
+    }
+
+    Assert.areEqual(1, result.successCount, 'A manager can delete a breed another manager created');
+    Assert.areEqual(0, result.failureCount, 'Nothing is reported as failed');
+    Assert.areEqual(0, [SELECT COUNT() FROM Dog_Breed__c WHERE Id = :existing.Id], 'The record is gone');
+  }
+
+  /**
    * @description Scenario: a user who can read breeds but not delete them. The query works, the delete is refused
    * for that record, so it is reported as failed with the breed's name, and the record stays.
    */
